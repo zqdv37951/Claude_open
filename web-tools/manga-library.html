@@ -355,6 +355,7 @@ a.btn { text-decoration: none; }
           <button id="more" class="btn" type="button" data-tip="更多功能" aria-label="更多功能" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">⋯</button>
           <div id="moreMenu" class="menu" role="menu" hidden>
             <a id="galBtn" class="menuitem" href="https://zqdv37951.github.io/Claude_open/web-tools/gallery-viewer.html" target="_blank" rel="noopener noreferrer" role="menuitem" title="在新分頁開啟圖片瀏覽器（本機資料夾的圖片）">🖼 圖片瀏覽器</a>
+            <button id="addBtn" class="menuitem" type="button" role="menuitem" title="自己加一部作品（還沒在網站上讀過、或不在支援網站上的書）">＋ 新增作品</button>
             <button id="bmBtn" class="menuitem" type="button" role="menuitem">🔖 書籤檢視器</button>
             <button id="auBtn" class="menuitem" type="button" role="menuitem">✍ 作者清單</button>
             <button id="allBtn" class="menuitem" type="button" role="menuitem">🔄 檢查全部網站更新</button>
@@ -395,6 +396,23 @@ a.btn { text-decoration: none; }
       <button id="cCancel" class="btn" type="button" hidden>取消</button>
       <button id="cTest" class="btn" type="button">測試連線</button>
       <button class="btn primary" type="submit">儲存並載入</button>
+    </div>
+  </form>
+</div>
+
+<div id="addw" class="modal" hidden>
+  <form class="card" id="addwForm" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="addwTitle">
+    <h2 id="addwTitle">＋ 新增作品</h2>
+    <p id="addwDesc">加一部你自己想記的作品，存在你的試算表裡，所有裝置共用。</p>
+    <label class="field"><span>作品名（必填）</span><input id="awName" maxlength="200" required></label>
+    <label class="field"><span>網址（選填；支援網站的網址會當一般作品處理，之後讀到會接在一起）</span><input id="awUrl" type="url" placeholder="https://…"></label>
+    <label class="field"><span>作者（選填）</span><input id="awAuthor" maxlength="100"></label>
+    <label class="field"><span>目前看到（選填，例如 第 12 話）</span><input id="awChap" maxlength="100"></label>
+    <label class="field" id="awCovWrap"><span>封面（選填，選一張圖）</span><input id="awCov" type="file" accept="image/*"></label>
+    <div id="awMsg" class="msg" role="status"></div>
+    <div class="btns">
+      <button id="awCancel" class="btn" type="button">取消</button>
+      <button id="awOk" class="btn primary" type="submit">新增</button>
     </div>
   </form>
 </div>
@@ -776,6 +794,14 @@ const SITES = [{ id: 'gallery', match: /^gallery-viewer\.local$/i }, { id: 'twma
     });
   }
 /* ===== 共用程式結束 ===== */
+/* ── 手動新增的作品（只有圖書館認得；油猴腳本的書架會略過這種列）──
+ * 存成「閱讀紀錄」的一列，網站欄寫 manual.local。「漫畫首頁」欄放一個固定的內部網址（…/m/<識別碼>），作品鍵跟著識別碼走、
+ * 不跟作品名走，所以改名不會弄丟封面、截圖和備註；Apps Script 的 events 本來就會用漫畫首頁找到同一列來更新。
+ * 沒填網址的作品，「網址」欄也放這個內部網址（沒有真正的連結，不顯示「繼續閱讀」）。 */
+const MANUAL_HOST = 'manual.local', MANUAL_BASE = 'https://' + MANUAL_HOST + '/m/';
+SITES.push({ id: 'manual', match: /^manual\.local$/i });
+SITE_LABEL.manual = '手動新增';
+const hasLink = (e) => !(e.fam === 'manual' && String(e.url || '').startsWith(MANUAL_BASE));
 
 /* ───────────── 圖書館程式 ───────────── */
 const $ = (id) => document.getElementById(id);
@@ -1319,8 +1345,9 @@ function continueRow() {
     if (cp.ratio) { const bar = document.createElement('div'); bar.className = 'bar2'; const i = document.createElement('i'); i.style.width = Math.round(100 * cp.ratio) + '%'; bar.append(i); info.append(bar); }
     const when = document.createElement('div'); when.className = 'ss'; when.textContent = relTime(e.t); info.append(when);
     main.append(th, info); main.addEventListener('click', () => openDrawer(g.key));
-    const go = document.createElement('a'); go.className = 'cc-go'; go.href = resumeUrl(e); go.target = '_blank'; go.rel = 'noopener noreferrer'; go.textContent = '▶'; go.title = '繼續閱讀'; go.setAttribute('aria-label', '繼續閱讀：' + g.title);
-    card.append(main, go); rowEl.append(card);
+    const go = hasLink(e) ? document.createElement('a') : null; if (go) { go.className = 'cc-go'; go.href = resumeUrl(e); go.target = '_blank'; go.rel = 'noopener noreferrer'; go.textContent = '▶'; go.title = '繼續閱讀'; go.setAttribute('aria-label', '繼續閱讀：' + g.title); }
+    if (go) card.append(main, go); else card.append(main);
+    rowEl.append(card);
   });
   sec.append(rowEl); return sec;
 }
@@ -1415,11 +1442,11 @@ function showModal(id, focusId, returnTo) {
 }
 function hideModal(id) {
   $(id).hidden = true;
-  if (!openKey && $('pick').hidden && $('bm').hidden && $('au').hidden) document.body.style.overflow = '';
+  if (!openKey && $('pick').hidden && $('bm').hidden && $('au').hidden && $('addw').hidden) document.body.style.overflow = '';
   if (modalOpener && modalOpener.isConnected && modalOpener.focus) modalOpener.focus({ preventScroll: true });
   modalOpener = null;
 }
-['pick', 'bm', 'au'].forEach((id) => {
+['pick', 'bm', 'au', 'addw'].forEach((id) => {
   $(id).addEventListener('mousedown', (e) => { if (e.target === $(id)) { if (id === 'pick') closePick(); else hideModal(id); } });
   $(id).addEventListener('keydown', (e) => { // Tab 不要跑到後面的頁面
     if (e.key !== 'Tab') return;
@@ -1656,8 +1683,11 @@ function openDrawer(key, focusSel, keepEdit) {
   g.fams.forEach((f) => { const t = document.createElement('span'); t.className = 'tag'; t.textContent = SITE_LABEL[f] || f; tags.append(t); });
   info.append(tags);
   const first = g.entries[0];
-  const go = document.createElement('a'); go.className = 'btn primary'; go.href = resumeUrl(first); go.target = '_blank'; go.rel = 'noopener noreferrer'; go.textContent = '▶ 繼續閱讀'; go.id = 'goResume';
-  info.append(go);
+  if (g.entries.some(hasLink)) { // 手動新增、沒填網址的作品沒有地方可以「繼續閱讀」
+    const lk = hasLink(first) ? first : g.entries.find(hasLink);
+    const go = document.createElement('a'); go.className = 'btn primary'; go.href = resumeUrl(lk); go.target = '_blank'; go.rel = 'noopener noreferrer'; go.textContent = '▶ 繼續閱讀'; go.id = 'goResume';
+    info.append(go);
+  }
   const ct = document.createElement('div'); ct.className = 'covtools';
   const cbtn = document.createElement('button'); cbtn.type = 'button'; cbtn.className = 'btn'; cbtn.id = 'covBtn'; cbtn.textContent = '🖼 上傳封面…'; cbtn.title = '選一張圖當這部的封面（存到你的 Drive，所有裝置共用）';
   const cfile = document.createElement('input'); cfile.type = 'file'; cfile.accept = 'image/*'; cfile.id = 'covFile'; cfile.hidden = true;
@@ -1698,7 +1728,9 @@ function openDrawer(key, focusSel, keepEdit) {
       const m = $('covMsg'); if (m) { m.className = 'covmsg' + (note.cls ? ' ' + note.cls : ''); m.textContent = note.text; }
     } else { ubtn.disabled = false; rbtn.disabled = false; cbtn.disabled = false; cmsg.className = 'covmsg' + (note.cls ? ' ' + note.cls : ''); cmsg.textContent = note.text; }
   });
-  ct.append(cbtn, rbtn, ubtn, cfile, cmsg); info.append(ct);
+  const allManual = g.entries.every((e) => e.fam === 'manual'); // 全是手動新增的：沒有網站可以查最新話數
+  ct.append(cbtn, rbtn); if (!allManual) ct.append(ubtn); ct.append(cfile, cmsg); info.append(ct);
+  if (manualOf(g)) { const wb = document.createElement('button'); wb.type = 'button'; wb.className = 'btn'; wb.id = 'editWork'; wb.textContent = '✎ 編輯作品'; wb.title = '改作品名、網址、作者、話數（只有手動新增的作品）'; wb.addEventListener('click', () => openAddWork('edit', g)); info.append(wb); }
   const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'btn'; ebtn.id = 'editBtn'; ebtn.setAttribute('aria-pressed', editMode ? 'true' : 'false'); ebtn.textContent = editMode ? '✓ 完成編輯' : '✎ 編輯狀態／備註／刪除'; ebtn.style.marginTop = '8px';
   ebtn.addEventListener('click', () => { editMode = !editMode; editNote = null; openDrawer(g.key, '#editBtn'); });
   info.append(ebtn);
@@ -1750,7 +1782,7 @@ function openDrawer(key, focusSel, keepEdit) {
     if (dp.unit === '話' && e.upd) { const note = document.createElement('div'); note.className = 'left' + (dp.red ? ' red' : ''); note.textContent = dp.red ? '還有約 ' + dp.left + ' 話沒看' : '✓ 已經看到最新'; s.append(note);
       if (e.upd.t) { const age = document.createElement('div'); const stale = Date.now() - e.upd.t > 14 * 24 * 3600 * 1000; age.className = 'left' + (stale ? ' stale' : ''); age.id = 'updAge'; age.textContent = '最新話數資料：' + relTime(e.upd.t) + '更新' + (stale ? '（可能已過時，用油猴腳本打開這部的詳情頁會更新）' : ''); s.append(age); } }
     const acts = document.createElement('div'); acts.className = 'acts';
-    const a1 = document.createElement('a'); a1.className = 'btn'; a1.href = resumeUrl(e); a1.target = '_blank'; a1.rel = 'noopener noreferrer'; a1.textContent = '繼續閱讀'; acts.append(a1);
+    if (hasLink(e)) { const a1 = document.createElement('a'); a1.className = 'btn'; a1.href = resumeUrl(e); a1.target = '_blank'; a1.rel = 'noopener noreferrer'; a1.textContent = '繼續閱讀'; acts.append(a1); }
     if (e.fUrl && e.fUrl !== e.url && e.fChapter && e.fChapter !== e.chapter) {
       const a2 = document.createElement('a'); a2.className = 'btn'; a2.href = e.fUrl; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; a2.textContent = '最遠：' + e.fChapter; acts.append(a2);
     }
@@ -2100,6 +2132,82 @@ async function refresh() {
   }
 }
 
+/* ── 手動新增／編輯作品 ──
+ * 新增：寫一筆「閱讀紀錄」事件（Apps Script 的 events，和油猴閱讀器寫的同一條路），重新載入後直接打開這部作品。
+ *   填了支援網站（包子漫畫、NicoManga…）的網址：當一般作品寫入，之後在網站上讀到會接在一起；
+ *   其他網址或沒填：網站記成 manual.local，作品鍵用固定的識別碼（見檔案開頭的說明）。
+ * 編輯：只有手動新增（網站 manual.local）的作品；用同一個識別碼寫一筆新事件，Apps Script 就更新那一列（改名也行）。
+ *   作者、話數只能改成別的值、不能清成空白（Apps Script 遇到空值會保留原本的）；「最遠進度」只增不減。
+ * 作品名正規化後和別的作品相同就不新增（會被合成同一部），提醒並讓你打開那一部。 */
+let awMode = 'add', awG = null, awBusy = false;
+const newManualId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
+const manualOf = (g) => g.entries.find((e) => e.fam === 'manual') || null;
+function awSay(text, cls) { const m = $('awMsg'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = text; return m; }
+function openAddWork(mode, g) {
+  if (!connected()) { setMenu(false); openConnect(true); return; }
+  awMode = mode; awG = g || null;
+  const me = mode === 'edit' ? manualOf(g) : null;
+  $('addwTitle').textContent = mode === 'edit' ? '✎ 編輯作品' : '＋ 新增作品';
+  $('addwDesc').textContent = mode === 'edit' ? '改這部手動新增的作品。作者、話數可以改成別的值，但不能清成空白。' : '加一部你自己想記的作品，存在你的試算表裡，所有裝置共用。';
+  $('awName').value = me ? me.comic : '';
+  $('awUrl').value = me && hasLink(me) ? me.url : '';
+  $('awAuthor').value = me ? me.author || '' : '';
+  $('awChap').value = me ? me.chapter || '' : '';
+  $('awCov').value = ''; $('awCovWrap').hidden = mode === 'edit';
+  $('awOk').textContent = mode === 'edit' ? '儲存' : '新增'; $('awOk').disabled = false;
+  awSay('');
+  setMenu(false);
+  showModal('addw', 'awName', mode === 'edit' ? $('editWork') : $('more'));
+}
+function dupGroup(name, except) {
+  const nk = norm(name);
+  return nk ? groups.find((x) => x !== except && (x.key === 'n:' + nk || x.entries.some((e) => norm(e.comic) === nk))) || null : null;
+}
+async function saveWork() {
+  if (awBusy) return;
+  const name = $('awName').value.trim(), urlTxt = $('awUrl').value.trim(), author = $('awAuthor').value.trim(), chapter = $('awChap').value.trim();
+  if (!name) { awSay('請填作品名', 'err'); return; }
+  let u = null;
+  if (urlTxt) { try { u = new URL(urlTxt); if (!/^https?:$/.test(u.protocol)) throw new Error('x'); } catch (e) { awSay('網址不正確（要以 http:// 或 https:// 開頭）', 'err'); return; } }
+  const dup = dupGroup(name, awMode === 'edit' ? awG : null);
+  if (dup) {
+    const m = awSay('已經有這部作品：《' + dup.title + '》。', 'err');
+    const ob = document.createElement('button'); ob.type = 'button'; ob.className = 'btn'; ob.id = 'awOpenDup'; ob.textContent = '打開《' + dup.title + '》'; ob.style.marginLeft = '8px';
+    ob.addEventListener('click', () => { hideModal('addw'); openDrawer(dup.key); });
+    m.append(ob); return;
+  }
+  const fam = u ? famOf(u.hostname) : '';
+  const real = !!(fam && fam !== 'manual'); // 支援網站的網址：當一般作品
+  let ev, me = null;
+  if (awMode === 'edit') {
+    me = manualOf(awG);
+    if (!me) { awSay('這部作品不是手動新增的，不能在這裡編輯', 'err'); return; }
+    ev = { site: MANUAL_HOST, comic: name, chapter, url: u ? u.href : me.toc || (MANUAL_BASE + newManualId()), toc: me.toc || '', author, t: Date.now() };
+    if (!ev.toc) { awSay('找不到這部作品的識別碼，沒辦法編輯', 'err'); return; }
+  } else if (real) ev = { site: u.hostname, comic: name, chapter, url: u.href, toc: '', author, t: Date.now() };
+  else { const toc = MANUAL_BASE + newManualId(); ev = { site: MANUAL_HOST, comic: name, chapter, url: u ? u.href : toc, toc, author, t: Date.now() }; }
+  const cov = awMode === 'add' ? $('awCov').files[0] : null;
+  awBusy = true; $('awOk').disabled = true; awSay('儲存中…');
+  try {
+    await api({ events: [ev] }); // 雲端存成功才算數
+  } catch (e) { awBusy = false; $('awOk').disabled = false; awSay('✗ ' + (e && e.message ? e.message : e) + '（可以按「' + $('awOk').textContent + '」再試一次）', 'err'); return; }
+  awSay('已儲存，重新載入中…', 'ok');
+  await refresh();
+  const ng = groups.find((x) => x.entries.some((e) => norm(e.comic) === norm(name)));
+  let note = '';
+  if (ng && cov) {
+    try { await uploadCover(ng, cov); } catch (e) { note = '作品已新增，但封面沒有上傳成功：' + (e && e.message ? e.message : e) + '（可以在詳情裡再按「上傳封面」）'; }
+  }
+  awBusy = false; $('awOk').disabled = false;
+  hideModal('addw');
+  if (ng) openDrawer(ng.key);
+  banner(note || (awMode === 'edit' ? '已儲存這部作品的修改' : '已新增《' + name + '》'), note ? 'err' : 'info');
+  if (!note) setTimeout(() => { if (!$('banner').hidden) banner(''); }, 4000);
+}
+$('addBtn').addEventListener('click', () => openAddWork('add'));
+$('addwForm').addEventListener('submit', (e) => { e.preventDefault(); saveWork(); });
+$('awCancel').addEventListener('click', () => hideModal('addw'));
+
 /* ── 更多功能：書籤檢視器、更新檢查 ──
  * 檢查更新要讀各個漫畫網站，圖書館（網頁）自己做不到（跨網域限制；NicoManga 還要開分頁讓網頁自己渲染），所以請油猴腳本 v3.22.0 以上幫忙：
  * 腳本在這個網頁上標 data-tmr-bridge="1"；按鈕對 document 發 'tmr-update-all'（全部網站）或 'tmr-nico-toggle'（只有 NicoManga），再按一次是停止；
@@ -2212,17 +2320,18 @@ document.addEventListener('keydown', (e) => {
     if (!$('pick').hidden) { if (pickSt && pickSt.sel) { pickSt.sel = null; renderPick(); $('pickQ').focus(); } else closePick(); return; }
     if (!$('bm').hidden) { hideModal('bm'); return; }
     if (!$('au').hidden) { hideModal('au'); return; }
+    if (!$('addw').hidden) { hideModal('addw'); return; }
     if (!$('moreMenu').hidden) { setMenu(false); $('more').focus(); return; }
     if (!$('connect').hidden && connected()) { closeConnect(); return; }
     if (openKey) { closeDrawer(); return; }
     if (document.activeElement === $('q') && $('q').value) { $('q').value = ''; query = ''; render(); return; }
   }
-  if (typing || !$('pick').hidden || !$('bm').hidden || !$('au').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (typing || !$('pick').hidden || !$('bm').hidden || !$('au').hidden || !$('addw').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); $('q').focus(); }
   else if (shotViewEl) return; // 看截圖的時候方向鍵不要換作品
   else if (openKey && e.key === 'ArrowLeft') stepDrawer(-1);
   else if (openKey && e.key === 'ArrowRight') stepDrawer(1);
-  else if (!openKey && $('connect').hidden && $('pick').hidden && $('bm').hidden && $('au').hidden && e.key.startsWith('Arrow') && gridMove(document.activeElement, e.key)) e.preventDefault();
+  else if (!openKey && $('connect').hidden && $('pick').hidden && $('bm').hidden && $('au').hidden && $('addw').hidden && e.key.startsWith('Arrow') && gridMove(document.activeElement, e.key)) e.preventDefault();
 });
 // 抽屜打開時，Tab 不要跑到後面的頁面（簡單的焦點圈住）
 $('drawer').addEventListener('keydown', (e) => {
