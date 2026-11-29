@@ -104,3 +104,35 @@ s = AuthorizedSession(creds)   # s.get / s.post 打 Drive v3、Sheets v4 的 RES
   - 生成：`POST /v1beta/models/gemini-2.5-flash:generateContent`，body `{"contents":[{"parts":[{"text":"..."}]}]}`
 - 2026-11-29 實測：列模型與 `gemini-2.5-flash` 生成都回 HTTP 200。可用模型還有 `gemini-2.5-pro`、`gemini-3.1-pro-preview`、`gemini-3.5-flash` 等。
 - Gemini API Key 只能連 Gemini（Generative Language API），不能連 Drive／Sheets／Gmail；那些要用 `GOOGLE_SERVICE_ACCOUNT` 或 OAuth。
+
+## 影片壓縮方法（使用者指定要記住的做法）
+
+沙盒已有 `ffmpeg`（含 libx265、libx264），不用另外裝。2026-11-29 實測過，iPhone `.MOV`（HEVC、約 10–19 Mbps、1920×1440）壓完縮小約 79–91%。
+
+**預設用 H.265（x265）、CRF 28**，原因是檔案最小，且 iPhone／Mac／新手機電腦都能播：
+
+```bash
+ffmpeg -i in.MOV -map 0:v:0 -map 0:a:0? \
+  -c:v libx265 -crf 28 -preset medium -pix_fmt yuv420p -tag:v hvc1 \
+  -c:a aac -b:a 96k -movflags +faststart out_h265.mp4
+```
+
+- `-tag:v hvc1`：Apple 裝置要這個標籤才能直接播 H.265。
+- `-movflags +faststart`：方便線上播放。
+- **解析度、方向都不動**（直式影片維持直式），不要自己縮小。
+- 要最高相容性（舊裝置、舊軟體）才改用 `-c:v libx264 -crf 24 -preset slow`，檔案約大一倍。
+- 想要畫質更好就把 CRF 調低（如 24），檔案會變大。
+
+**合併多支影片**時，先用 filter 統一幀率、解析度、像素格式、音訊取樣率，再 `concat`（手機錄的影片常是不固定幀率，直接接會音畫不同步）。橫式和直式不要合併在一起：
+
+```bash
+-filter_complex "[0:v]fps=30,scale=1920:1440,setsar=1,format=yuv420p[v0];[1:v]...[v1];\
+[0:a]aresample=44100[a0];[1:a]aresample=44100[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"
+```
+
+**流程慣例：**
+1. 從 Drive 下載到 scratchpad，輸出也放 scratchpad。
+2. 檔名用 `原檔名_h265.mp4`；合併檔另取名。
+3. 壓完要用 `ffprobe` 確認長度與原檔一致；合併檔抽幾個時間點的畫面檢查。
+4. 上傳到「原檔所在的同一個資料夾」，原檔不動、不自動刪除，是否刪原檔由使用者決定。
+5. 壓縮要幾分鐘（約每分鐘影片 1 分鐘上下），大檔用背景執行，並等 ffmpeg 真的結束才回報（`nohup ... &` 會讓外層指令立刻「完成」，不是壓縮完成）。
