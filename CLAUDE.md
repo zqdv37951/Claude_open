@@ -94,3 +94,13 @@ s = AuthorizedSession(creds)   # s.get / s.post 打 Drive v3、Sheets v4 的 RES
 
 - 用 `from_service_account_info` 直接吃記憶體裡的 dict，**不要把解碼後的金鑰寫成檔案**；若非寫檔不可，放 scratchpad、`chmod 600`、用完 `shred -u`。
 - 這個 repo 開了 GitHub Pages，檔案內容是公開的，所以這一節只放用法，不放金鑰。
+
+## Gemini API Key 用法（已實測可用）
+
+- 金鑰放在使用者 `Default` 環境的**環境變數 `GEMINI_API_KEY`**（不是 Network secrets；`request_credential` 不支援 `x-goog-api-key` 標頭，所以不要再去要金鑰）。同環境還有 `GOOGLE_SERVICE_ACCOUNT`（給 Drive／Sheets 類服務，用法見上一節，已實測）。
+- 直接讀 `$GEMINI_API_KEY`，**不要印出金鑰、不要寫進任何檔案或 commit**。
+- 呼叫方式：標頭 `x-goog-api-key: $GEMINI_API_KEY`，端點 `https://generativelanguage.googleapis.com/v1beta/`。
+  - 列模型：`GET /v1beta/models`
+  - 生成：`POST /v1beta/models/gemini-2.5-flash:generateContent`，body `{"contents":[{"parts":[{"text":"..."}]}]}`
+- 2026-11-29 實測：列模型與 `gemini-2.5-flash` 生成都回 HTTP 200。可用模型還有 `gemini-2.5-pro`、`gemini-3.1-pro-preview`、`gemini-3.5-flash` 等。
+- Gemini API Key 只能連 Gemini（Generative Language API），不能連 Drive／Sheets／Gmail；那些要用 `GOOGLE_SERVICE_ACCOUNT` 或 OAuth。
