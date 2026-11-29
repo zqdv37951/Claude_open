@@ -83,6 +83,17 @@ select.btn { padding-right: 6px; }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .chips::-webkit-scrollbar { display: none; }
+/* 篩選列太長時：桌機用滑鼠滾輪或左右箭頭橫向捲動（捲軸是隱藏的），兩端淡出提示還有內容；觸控螢幕直接滑，不顯示箭頭 */
+.chipswrap { position: relative; }
+.chipswrap.can-l .chips { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.chipswrap.can-r .chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.chipswrap.can-l.can-r .chips { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.chipnav { display: none; position: absolute; top: 10px; z-index: 3; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 18px; line-height: 1; place-items: center; box-shadow: var(--shadow); cursor: pointer; transition: background .15s, transform .12s var(--ease); }
+.chipnav:hover { background: var(--surface2); }
+.chipnav:active { transform: translateY(1px); }
+.chipnav.l { left: 0; } .chipnav.r { right: 0; }
+.chipswrap.can-l .chipnav.l, .chipswrap.can-r .chipnav.r { display: grid; }
+@media (pointer: coarse) { .chipnav { display: none !important; } }
 .chip { flex: none; height: 30px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s, border-color .15s, transform .12s var(--ease); }
 .chip:hover { color: var(--text); }
 .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -365,7 +376,11 @@ a.btn { text-decoration: none; }
         </div>
       </div>
     </div>
-    <div id="chips" class="chips" role="group" aria-label="篩選"></div>
+    <div id="chipsWrap" class="chipswrap">
+      <button id="chipL" class="chipnav l" type="button" aria-label="篩選列往左捲動" tabindex="-1">‹</button>
+      <div id="chips" class="chips" role="group" aria-label="篩選"></div>
+      <button id="chipR" class="chipnav r" type="button" aria-label="篩選列往右捲動" tabindex="-1">›</button>
+    </div>
   </header>
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
   <div id="stat" class="stat"></div>
@@ -2207,6 +2222,29 @@ async function saveWork() {
 $('addBtn').addEventListener('click', () => openAddWork('add'));
 $('addwForm').addEventListener('submit', (e) => { e.preventDefault(); saveWork(); });
 $('awCancel').addEventListener('click', () => hideModal('addw'));
+
+/* ── 篩選列橫向捲動（桌機）── 內容比畫面寬時：滑鼠在這一列上滾輪＝左右捲、左右箭頭一次捲約 7 成寬、兩端淡出提示；Tab 到被切掉的篩選鈕會自動捲到看得到 */
+(function wireChipsScroll() {
+  const el = $('chips'), wrap = $('chipsWrap');
+  const update = () => {
+    const max = el.scrollWidth - el.clientWidth;
+    wrap.classList.toggle('can-l', max > 2 && el.scrollLeft > 2);
+    wrap.classList.toggle('can-r', max > 2 && el.scrollLeft < max - 2);
+  };
+  const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  el.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  new MutationObserver(update).observe(el, { childList: true, subtree: true, characterData: true });
+  el.addEventListener('wheel', (e) => {
+    if (el.scrollWidth - el.clientWidth <= 2 || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // 沒有溢出、縮放手勢、本來就是橫向的：不插手
+    e.preventDefault();
+    el.scrollLeft += e.deltaY;
+  }, { passive: false });
+  $('chipL').addEventListener('click', () => el.scrollBy({ left: -el.clientWidth * 0.7, behavior: smooth() }));
+  $('chipR').addEventListener('click', () => el.scrollBy({ left: el.clientWidth * 0.7, behavior: smooth() }));
+  requestAnimationFrame(update);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+})();
 
 /* ── 更多功能：書籤檢視器、更新檢查 ──
  * 檢查更新要讀各個漫畫網站，圖書館（網頁）自己做不到（跨網域限制；NicoManga 還要開分頁讓網頁自己渲染），所以請油猴腳本 v3.22.0 以上幫忙：
