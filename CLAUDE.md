@@ -60,9 +60,44 @@ push 到 `main` 後會自動重新部署。
 - 回覆裡要說明這是 `.txt` 版、內容與原檔相同，以及怎麼用（例如油猴腳本：全選複製貼進 Tampermonkey）。
 - 使用者要的是「網址」時，仍照上面「GitHub Pages 已啟用」的規則給網址。
 
+## Google 服務帳號（GOOGLE_SERVICE_ACCOUNT）使用方法
+
+環境變數 `GOOGLE_SERVICE_ACCOUNT` 已設定，可以直接用。**金鑰本身不要寫進任何檔案或印出來**，只用下面的方法讀取。
+
+- **格式**：base64 編碼的標準服務帳號 JSON（先 base64 解碼再 `json.loads`；程式要同時容錯純 JSON）。
+- **帳號**：`calendar-bot@gen-lang-client-0497102458.iam.gserviceaccount.com`（專案 `gen-lang-client-0497102458`）。
+- **已驗證可用（2026-11-29 測過）**：Drive API、Sheets API、Calendar API。**Docs API 未啟用**（403 `SERVICE_DISABLED`，要用得先到 Google Cloud Console 啟用）。
+- **只看得到別人分享給它的東西**：要讀寫某份 Sheet／資料夾／行事曆，使用者必須先用「共用」分享給上面那個 email（要寫入就給編輯者）。沒分享時 `files.list` 會是空的，這是正常的，不是壞掉。
+- **不能自己新建檔案**：Drive 儲存配額是 0，建新檔會失敗；要請使用者先建好再分享。
+- **範圍（scopes）**：Drive `https://www.googleapis.com/auth/drive`、Sheets `https://www.googleapis.com/auth/spreadsheets`、Calendar `https://www.googleapis.com/auth/calendar`。
+
+做法（沙盒沒有預裝 google-auth，要裝在 scratchpad 的 venv）：
+
+```bash
+python3 -m venv <scratchpad>/venv && <scratchpad>/venv/bin/pip install -q google-auth requests
+```
+
+```python
+import os, json, base64
+from google.oauth2 import service_account
+from google.auth.transport.requests import AuthorizedSession
+
+raw = os.environ["GOOGLE_SERVICE_ACCOUNT"].strip()
+try: info = json.loads(raw)
+except Exception: info = json.loads(base64.b64decode(raw))
+
+creds = service_account.Credentials.from_service_account_info(
+    info, scopes=["https://www.googleapis.com/auth/drive",
+                  "https://www.googleapis.com/auth/spreadsheets"])
+s = AuthorizedSession(creds)   # s.get / s.post 打 Drive v3、Sheets v4 的 REST API
+```
+
+- 用 `from_service_account_info` 直接吃記憶體裡的 dict，**不要把解碼後的金鑰寫成檔案**；若非寫檔不可，放 scratchpad、`chmod 600`、用完 `shred -u`。
+- 這個 repo 開了 GitHub Pages，檔案內容是公開的，所以這一節只放用法，不放金鑰。
+
 ## Gemini API Key 用法（已實測可用）
 
-- 金鑰放在使用者 `Default` 環境的**環境變數 `GEMINI_API_KEY`**（不是 Network secrets；`request_credential` 不支援 `x-goog-api-key` 標頭，所以不要再去要金鑰）。同環境還有 `GOOGLE_SERVICE_ACCOUNT`（給 Drive／Sheets 類服務，尚未測試）。
+- 金鑰放在使用者 `Default` 環境的**環境變數 `GEMINI_API_KEY`**（不是 Network secrets；`request_credential` 不支援 `x-goog-api-key` 標頭，所以不要再去要金鑰）。同環境還有 `GOOGLE_SERVICE_ACCOUNT`（給 Drive／Sheets 類服務，用法見上一節，已實測）。
 - 直接讀 `$GEMINI_API_KEY`，**不要印出金鑰、不要寫進任何檔案或 commit**。
 - 呼叫方式：標頭 `x-goog-api-key: $GEMINI_API_KEY`，端點 `https://generativelanguage.googleapis.com/v1beta/`。
   - 列模型：`GET /v1beta/models`
