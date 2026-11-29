@@ -59,3 +59,13 @@ push 到 `main` 後會自動重新部署。
 - `.html`、`.png` 這類打得開的照舊傳。
 - 回覆裡要說明這是 `.txt` 版、內容與原檔相同，以及怎麼用（例如油猴腳本：全選複製貼進 Tampermonkey）。
 - 使用者要的是「網址」時，仍照上面「GitHub Pages 已啟用」的規則給網址。
+
+## Gemini API Key 用法（已實測可用）
+
+- 金鑰放在使用者 `Default` 環境的**環境變數 `GEMINI_API_KEY`**（不是 Network secrets；`request_credential` 不支援 `x-goog-api-key` 標頭，所以不要再去要金鑰）。同環境還有 `GOOGLE_SERVICE_ACCOUNT`（給 Drive／Sheets 類服務，尚未測試）。
+- 直接讀 `$GEMINI_API_KEY`，**不要印出金鑰、不要寫進任何檔案或 commit**。
+- 呼叫方式：標頭 `x-goog-api-key: $GEMINI_API_KEY`，端點 `https://generativelanguage.googleapis.com/v1beta/`。
+  - 列模型：`GET /v1beta/models`
+  - 生成：`POST /v1beta/models/gemini-2.5-flash:generateContent`，body `{"contents":[{"parts":[{"text":"..."}]}]}`
+- 2026-11-29 實測：列模型與 `gemini-2.5-flash` 生成都回 HTTP 200。可用模型還有 `gemini-2.5-pro`、`gemini-3.1-pro-preview`、`gemini-3.5-flash` 等。
+- Gemini API Key 只能連 Gemini（Generative Language API），不能連 Drive／Sheets／Gmail；那些要用 `GOOGLE_SERVICE_ACCOUNT` 或 OAuth。
