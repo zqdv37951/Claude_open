@@ -83,6 +83,17 @@ select.btn { padding-right: 6px; }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .chips::-webkit-scrollbar { display: none; }
+/* 篩選列太長時：桌機用滑鼠滾輪或左右箭頭橫向捲動（捲軸是隱藏的），兩端淡出提示還有內容；觸控螢幕直接滑，不顯示箭頭 */
+.chipswrap { position: relative; }
+.chipswrap.can-l .chips { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+.chipswrap.can-r .chips { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.chipswrap.can-l.can-r .chips { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+.chipnav { display: none; position: absolute; top: 10px; z-index: 3; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 18px; line-height: 1; place-items: center; box-shadow: var(--shadow); cursor: pointer; transition: background .15s, transform .12s var(--ease); }
+.chipnav:hover { background: var(--surface2); }
+.chipnav:active { transform: translateY(1px); }
+.chipnav.l { left: 0; } .chipnav.r { right: 0; }
+.chipswrap.can-l .chipnav.l, .chipswrap.can-r .chipnav.r { display: grid; }
+@media (pointer: coarse) { .chipnav { display: none !important; } }
 .chip { flex: none; height: 30px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s, border-color .15s, transform .12s var(--ease); }
 .chip:hover { color: var(--text); }
 .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -365,7 +376,11 @@ a.btn { text-decoration: none; }
         </div>
       </div>
     </div>
-    <div id="chips" class="chips" role="group" aria-label="篩選"></div>
+    <div id="chipsWrap" class="chipswrap">
+      <button id="chipL" class="chipnav l" type="button" aria-label="篩選列往左捲動" tabindex="-1">‹</button>
+      <div id="chips" class="chips" role="group" aria-label="篩選"></div>
+      <button id="chipR" class="chipnav r" type="button" aria-label="篩選列往右捲動" tabindex="-1">›</button>
+    </div>
   </header>
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
   <div id="stat" class="stat"></div>
@@ -799,9 +814,22 @@ const SITES = [{ id: 'gallery', match: /^gallery-viewer\.local$/i }, { id: 'twma
  * 不跟作品名走，所以改名不會弄丟封面、截圖和備註；Apps Script 的 events 本來就會用漫畫首頁找到同一列來更新。
  * 沒填網址的作品，「網址」欄也放這個內部網址（沒有真正的連結，不顯示「繼續閱讀」）。 */
 const MANUAL_HOST = 'manual.local', MANUAL_BASE = 'https://' + MANUAL_HOST + '/m/';
-SITES.push({ id: 'manual', match: /^manual\.local$/i });
+SITES.push({ id: 'manual', match: /^manual\.local$/i }, { id: 'anime', match: /(^|\.)hanimeone\.me$/i });
 SITE_LABEL.manual = '手動新增';
-const hasLink = (e) => !(e.fam === 'manual' && String(e.url || '').startsWith(MANUAL_BASE));
+SITE_LABEL.anime = '動畫作品'; // hanimeone.me（油猴選單新增的作品：網站記 manual.local、網址是影片頁，下面的 catOf 會把它歸到這個類別）
+const origFamOf = (e) => e.origFam || e.fam; // 改類別前的來源（gallery／manual／網站）
+const hasLink = (e) => !(origFamOf(e) === 'manual' && String(e.url || '').startsWith(MANUAL_BASE));
+/* ── 類別 ── 作品的類別就是 e.fam（篩選、搜尋 site:、標籤都用它）。本機資料夾（gallery）和手動新增（manual）的紀錄可以改類別：
+ * 選項是目前有的所有類別（SITE_LABEL）；選擇存在分組設定 cat:<作品鍵>（空＝預設）。沒選過時，網址在 hanimeone.me 的手動新增作品預設歸「動畫作品」。
+ * 改的只是圖書館的分類顯示；作品鍵不變（封面、截圖、備註照舊）。 */
+const CAT_EDITABLE = new Set(['gallery', 'manual']);
+function catOf(e, ov) {
+  if (!CAT_EDITABLE.has(e.fam)) return '';
+  const o = (ov['cat:' + e.key] || {}).g;
+  if (o && SITE_LABEL[o]) return o;
+  let host = ''; try { host = new URL(e.url).hostname; } catch (err) { /* 沒有網址 */ }
+  return e.fam === 'manual' && famOf(host) === 'anime' ? 'anime' : '';
+}
 
 /* ───────────── 圖書館程式 ───────────── */
 const $ = (id) => document.getElementById(id);
@@ -849,6 +877,7 @@ function buildGroups(d) {
   const ov = overrides({ sgroups: d.groups || {}, lgroups: {} });
   const gs = new Map();
   map.forEach((e) => {
+    e.origFam = e.fam; const cat = catOf(e, ov); if (cat) e.fam = cat; // 本機資料夾／手動新增的紀錄：套用類別（預設或你選的）
     const nk = norm(e.comic);
     const al = nk && ov['al:' + nk];
     const gk = (ov[e.key] && ov[e.key].g) || (al && al.g) || (nk ? 'n:' + nk : 'k:' + e.key);
@@ -864,7 +893,7 @@ function buildGroups(d) {
     g.title = g.entries[0].comic || g.entries[0].chapter;
     g.author = (g.entries.find((e) => e.author) || {}).author || '';
     g.tag = (ov['tag:' + g.key] || {}).g || '';
-    g.note = (ov['note:' + g.key] || {}).g || '';
+    g.note = (ov['note:' + g.key] || {}).g || g.entries.map((e) => (ov['note:' + e.key] || {}).g).find(Boolean) || ''; // 作品的備註優先；沒有就用某一筆紀錄身上的（油猴新增 hanimeone.me 作品時寫的上傳日期；跟著識別碼走，不受改名、合併影響）
     g.fams = [...new Set(g.entries.map((e) => e.fam))];
     const pg = progressOf(g.entries[0]); // 作品的進度 = 最近讀的那一筆（和封面上顯示的一致）
     g.pst = pg.text && !pg.unknown ? (pg.red ? 'unread' : 'latest') : ''; g.left = pg.red ? (pg.left || 0) : 0;
@@ -1379,7 +1408,7 @@ async function deleteEntries(g, entries, whole) {
   if (covKeys.length) await dropCovers(covKeys);
   const patch = {};
   const have = (k) => data && data.groups && data.groups[k];
-  entries.forEach((e) => ['', 'x:', 'up:'].forEach((pf) => { if (have(pf + e.key)) patch[pf + e.key] = ''; }));
+  entries.forEach((e) => ['', 'x:', 'up:', 'note:', 'cat:'].forEach((pf) => { if (have(pf + e.key)) patch[pf + e.key] = ''; }));
   if (whole) ['tag:', 'note:'].forEach((pf) => { if (have(pf + g.key)) patch[pf + g.key] = ''; });
   await saveGroups(patch); // 沒有要清的也照送：順便拿回最新的整份資料
   return hadCov && typeof r.coversDeleted !== 'number' ? '（Apps Script 還不是最新版，Drive 裡的封面圖沒有一併刪除：請貼上新版 reading-log.gs 並重新部署）' : '';
@@ -1728,7 +1757,7 @@ function openDrawer(key, focusSel, keepEdit) {
       const m = $('covMsg'); if (m) { m.className = 'covmsg' + (note.cls ? ' ' + note.cls : ''); m.textContent = note.text; }
     } else { ubtn.disabled = false; rbtn.disabled = false; cbtn.disabled = false; cmsg.className = 'covmsg' + (note.cls ? ' ' + note.cls : ''); cmsg.textContent = note.text; }
   });
-  const allManual = g.entries.every((e) => e.fam === 'manual'); // 全是手動新增的：沒有網站可以查最新話數
+  const allManual = g.entries.every((e) => origFamOf(e) === 'manual'); // 全是手動新增的：沒有網站可以查最新話數
   ct.append(cbtn, rbtn); if (!allManual) ct.append(ubtn); ct.append(cfile, cmsg); info.append(ct);
   if (manualOf(g)) { const wb = document.createElement('button'); wb.type = 'button'; wb.className = 'btn'; wb.id = 'editWork'; wb.textContent = '✎ 編輯作品'; wb.title = '改作品名、網址、作者、話數（只有手動新增的作品）'; wb.addEventListener('click', () => openAddWork('edit', g)); info.append(wb); }
   const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'btn'; ebtn.id = 'editBtn'; ebtn.setAttribute('aria-pressed', editMode ? 'true' : 'false'); ebtn.textContent = editMode ? '✓ 完成編輯' : '✎ 編輯狀態／備註／刪除'; ebtn.style.marginTop = '8px';
@@ -1753,11 +1782,26 @@ function openDrawer(key, focusSel, keepEdit) {
       sc.append(b);
     });
     ed.append(sc);
+    const catEs = g.entries.filter((e) => CAT_EDITABLE.has(origFamOf(e)));
+    if (catEs.length) { // 本機資料夾／手動新增的作品：類別用下拉清單選（選項是目前有的所有類別）
+      const lc = document.createElement('div'); lc.className = 'lbl'; lc.textContent = '類別'; ed.append(lc);
+      const cs = document.createElement('select'); cs.id = 'catSel'; cs.className = 'btn'; cs.setAttribute('aria-label', '類別');
+      const cur = ((ovOf()['cat:' + catEs[0].key] || {}).g) || '';
+      const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '預設（' + SITE_LABEL[catOf(Object.assign({}, catEs[0], { fam: origFamOf(catEs[0]) }), {}) || origFamOf(catEs[0])] + '）'; cs.append(o0);
+      Object.keys(SITE_LABEL).forEach((f) => { const o = document.createElement('option'); o.value = f; o.textContent = SITE_LABEL[f]; cs.append(o); });
+      cs.value = SITE_LABEL[cur] ? cur : '';
+      cs.addEventListener('change', () => { const v = cs.value, patch = {}; catEs.forEach((e) => { patch['cat:' + e.key] = v; }); doEdit(() => saveGroups(patch), v ? '類別已改成「' + SITE_LABEL[v] + '」' : '類別已改回預設', '#catSel'); });
+      ed.append(cs);
+    }
     const l2 = document.createElement('div'); l2.className = 'lbl'; l2.textContent = '備註'; ed.append(l2);
     const ta = document.createElement('textarea'); ta.id = 'noteTa'; ta.maxLength = 500; ta.value = g.note || ''; ta.setAttribute('aria-label', '備註'); ed.append(ta);
     const r2 = document.createElement('div'); r2.className = 'row2';
     const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'btn primary'; sv.id = 'noteSave'; sv.textContent = '儲存備註';
-    sv.addEventListener('click', () => { const v = ta.value.trim(); doEdit(() => saveGroups({ ['note:' + g.key]: v }), v ? '備註已儲存' : '備註已清除', '#noteSave'); });
+    sv.addEventListener('click', () => {
+      const v = ta.value.trim(), patch = { ['note:' + g.key]: v };
+      if (!v) g.entries.forEach((e) => { if (data && data.groups && data.groups['note:' + e.key]) patch['note:' + e.key] = ''; }); // 清空時連紀錄層級的備註一起清
+      doEdit(() => saveGroups(patch), v ? '備註已儲存' : '備註已清除', '#noteSave');
+    });
     r2.append(sv); ed.append(r2);
     const l3 = document.createElement('div'); l3.className = 'lbl'; l3.textContent = '作者'; ed.append(l3);
     const ai = document.createElement('input'); ai.type = 'text'; ai.id = 'authorIn'; ai.className = 'pickq'; ai.style.marginBottom = '0'; ai.maxLength = 100; ai.value = g.author || ''; ai.setAttribute('aria-label', '作者'); ai.placeholder = g.autoAuthor ? '自動抓到的：' + g.autoAuthor : '沒有自動抓到作者，可以自己填'; ed.append(ai);
@@ -2141,7 +2185,7 @@ async function refresh() {
  * 作品名正規化後和別的作品相同就不新增（會被合成同一部），提醒並讓你打開那一部。 */
 let awMode = 'add', awG = null, awBusy = false;
 const newManualId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');
-const manualOf = (g) => g.entries.find((e) => e.fam === 'manual') || null;
+const manualOf = (g) => g.entries.find((e) => origFamOf(e) === 'manual') || null;
 function awSay(text, cls) { const m = $('awMsg'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = text; return m; }
 function openAddWork(mode, g) {
   if (!connected()) { setMenu(false); openConnect(true); return; }
@@ -2207,6 +2251,29 @@ async function saveWork() {
 $('addBtn').addEventListener('click', () => openAddWork('add'));
 $('addwForm').addEventListener('submit', (e) => { e.preventDefault(); saveWork(); });
 $('awCancel').addEventListener('click', () => hideModal('addw'));
+
+/* ── 篩選列橫向捲動（桌機）── 內容比畫面寬時：滑鼠在這一列上滾輪＝左右捲、左右箭頭一次捲約 7 成寬、兩端淡出提示；Tab 到被切掉的篩選鈕會自動捲到看得到 */
+(function wireChipsScroll() {
+  const el = $('chips'), wrap = $('chipsWrap');
+  const update = () => {
+    const max = el.scrollWidth - el.clientWidth;
+    wrap.classList.toggle('can-l', max > 2 && el.scrollLeft > 2);
+    wrap.classList.toggle('can-r', max > 2 && el.scrollLeft < max - 2);
+  };
+  const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  el.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  new MutationObserver(update).observe(el, { childList: true, subtree: true, characterData: true });
+  el.addEventListener('wheel', (e) => {
+    if (el.scrollWidth - el.clientWidth <= 2 || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // 沒有溢出、縮放手勢、本來就是橫向的：不插手
+    e.preventDefault();
+    el.scrollLeft += e.deltaY;
+  }, { passive: false });
+  $('chipL').addEventListener('click', () => el.scrollBy({ left: -el.clientWidth * 0.7, behavior: smooth() }));
+  $('chipR').addEventListener('click', () => el.scrollBy({ left: el.clientWidth * 0.7, behavior: smooth() }));
+  requestAnimationFrame(update);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+})();
 
 /* ── 更多功能：書籤檢視器、更新檢查 ──
  * 檢查更新要讀各個漫畫網站，圖書館（網頁）自己做不到（跨網域限制；NicoManga 還要開分頁讓網頁自己渲染），所以請油猴腳本 v3.22.0 以上幫忙：
