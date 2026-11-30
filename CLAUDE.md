@@ -104,6 +104,7 @@ s = AuthorizedSession(creds)   # s.get / s.post 打 Drive v3、Sheets v4 的 RES
   - 生成：`POST /v1beta/models/gemini-2.5-flash:generateContent`，body `{"contents":[{"parts":[{"text":"..."}]}]}`
 - 2026-11-29 實測：列模型與 `gemini-2.5-flash` 生成都回 HTTP 200。可用模型還有 `gemini-2.5-pro`、`gemini-3.1-pro-preview`、`gemini-3.5-flash` 等。
 - Gemini API Key 只能連 Gemini（Generative Language API），不能連 Drive／Sheets／Gmail；那些要用 `GOOGLE_SERVICE_ACCOUNT` 或 OAuth。
+- **判斷某個任務可以交給 Gemini 處理時（例如超長上下文、影片/音訊多模態、大量重複性小任務），先問使用者要不要用，不要自己直接呼叫。** 等使用者同意後才送出請求，因為這代表資料會送到 Google 那邊，使用者應該要知情。
 
 ## 影片壓縮方法（使用者指定要記住的做法）
 
