@@ -814,21 +814,23 @@ const SITES = [{ id: 'gallery', match: /^gallery-viewer\.local$/i }, { id: 'twma
  * 不跟作品名走，所以改名不會弄丟封面、截圖和備註；Apps Script 的 events 本來就會用漫畫首頁找到同一列來更新。
  * 沒填網址的作品，「網址」欄也放這個內部網址（沒有真正的連結，不顯示「繼續閱讀」）。 */
 const MANUAL_HOST = 'manual.local', MANUAL_BASE = 'https://' + MANUAL_HOST + '/m/';
-SITES.push({ id: 'manual', match: /^manual\.local$/i }, { id: 'anime', match: /(^|\.)hanimeone\.me$/i });
+SITES.push({ id: 'manual', match: /^manual\.local$/i }, { id: 'Hanime', match: /(^|\.)hanimeone\.me$/i });
 SITE_LABEL.manual = '手動新增';
-SITE_LABEL.anime = '動畫作品'; // hanimeone.me（油猴選單新增的作品：網站記 manual.local、網址是影片頁，下面的 catOf 會把它歸到這個類別）
+SITE_LABEL.Hanime = '成人動畫'; // hanimeone.me（油猴選單新增的作品：網站記 manual.local、網址是影片頁，下面的 catOf 會把它歸到這個類別）
 const origFamOf = (e) => e.origFam || e.fam; // 改類別前的來源（gallery／manual／網站）
 const hasLink = (e) => !(origFamOf(e) === 'manual' && String(e.url || '').startsWith(MANUAL_BASE));
 /* ── 類別 ── 作品的類別就是 e.fam（篩選、搜尋 site:、標籤都用它）。本機資料夾（gallery）和手動新增（manual）的紀錄可以改類別：
- * 選項是目前有的所有類別（SITE_LABEL）；選擇存在分組設定 cat:<作品鍵>（空＝預設）。沒選過時，網址在 hanimeone.me 的手動新增作品預設歸「動畫作品」。
+ * 選項是目前有的所有類別（SITE_LABEL）；選擇存在分組設定 cat:<作品鍵>（空＝預設）。沒選過時，網址在 hanimeone.me 的手動新增作品預設歸「成人動畫」。
  * 改的只是圖書館的分類顯示；作品鍵不變（封面、截圖、備註照舊）。 */
 const CAT_EDITABLE = new Set(['gallery', 'manual']);
+const LEGACY_FAM = { anime: 'Hanime' }; // 類別代號 anime 改名 Hanime：舊版已存的類別、已存的檢視、本機篩選照樣認得
+const famFix = (f) => LEGACY_FAM[f] || f;
 function catOf(e, ov) {
   if (!CAT_EDITABLE.has(e.fam)) return '';
-  const o = (ov['cat:' + e.key] || {}).g;
+  const o = famFix((ov['cat:' + e.key] || {}).g);
   if (o && SITE_LABEL[o]) return o;
   let host = ''; try { host = new URL(e.url).hostname; } catch (err) { /* 沒有網址 */ }
-  return e.fam === 'manual' && famOf(host) === 'anime' ? 'anime' : '';
+  return e.fam === 'manual' && famOf(host) === 'Hanime' ? 'Hanime' : '';
 }
 
 /* ───────────── 圖書館程式 ───────────── */
@@ -843,6 +845,7 @@ const ui = Object.assign({ view: 'wall', sort: 'recent', size: null, theme: 'aut
 // 舊版只存單一狀態／網站（status、site 字串）：轉成新的清單
 if (!Array.isArray(ui.statuses)) ui.statuses = [];
 if (!Array.isArray(ui.sites)) ui.sites = [];
+ui.sites = ui.sites.map(famFix);
 if (!Array.isArray(ui.progress)) ui.progress = [];
 if (ui.status) { if (!ui.statuses.includes(ui.status)) ui.statuses.push(ui.status); delete ui.status; }
 if (ui.site) { if (!ui.sites.includes(ui.site)) ui.sites.push(ui.site); delete ui.site; }
@@ -1128,7 +1131,7 @@ function viewsOf(d) {
   const out = [];
   Object.keys((d && d.groups) || {}).forEach((k) => {
     if (!k.startsWith('view:')) return;
-    try { const v = JSON.parse(d.groups[k].g); if (v && typeof v === 'object') out.push({ id: k.slice(5), name: String(v.n || '').slice(0, 30) || '（未命名）', s: strArr(v.s), p: strArr(v.p), f: strArr(v.f), a: !!v.a }); } catch (e) { /* 壞掉的群組：略過 */ }
+    try { const v = JSON.parse(d.groups[k].g); if (v && typeof v === 'object') out.push({ id: k.slice(5), name: String(v.n || '').slice(0, 30) || '（未命名）', s: strArr(v.s), p: strArr(v.p), f: strArr(v.f).map(famFix), a: !!v.a }); } catch (e) { /* 壞掉的群組：略過 */ }
   });
   return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -1630,7 +1633,7 @@ $('bmClose').addEventListener('click', () => hideModal('bm'));
  * 詳情欄標題旁的「↗」：在新分頁開這部作品在各網站的介紹頁（漫畫首頁），不用進到閱讀。每個網站一個（同一部在不同網站的介紹頁不同）。 */
 const EXT_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H5.5A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20h12a1.5 1.5 0 0 0 1.5-1.5V14"/><path d="M13 4h7v7"/><path d="M20 4l-9 9"/></svg>';
 function introUrl(e) {
-  if (e.fam === 'gallery') return ''; // 本機資料夾：沒有網站上的介紹頁
+  if (origFamOf(e) === 'gallery') return ''; // 本機資料夾：沒有網站上的介紹頁
   let u = '';
   if (/^https?:\/\//i.test(e.toc || '')) u = e.toc;
   else { const p = tocFromUrl(e.fam, e.url); try { u = p ? new URL(e.url).origin + p : ''; } catch (err) { u = ''; } }
@@ -1786,7 +1789,7 @@ function openDrawer(key, focusSel, keepEdit) {
     if (catEs.length) { // 本機資料夾／手動新增的作品：類別用下拉清單選（選項是目前有的所有類別）
       const lc = document.createElement('div'); lc.className = 'lbl'; lc.textContent = '類別'; ed.append(lc);
       const cs = document.createElement('select'); cs.id = 'catSel'; cs.className = 'btn'; cs.setAttribute('aria-label', '類別');
-      const cur = ((ovOf()['cat:' + catEs[0].key] || {}).g) || '';
+      const cur = famFix((ovOf()['cat:' + catEs[0].key] || {}).g) || '';
       const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '預設（' + SITE_LABEL[catOf(Object.assign({}, catEs[0], { fam: origFamOf(catEs[0]) }), {}) || origFamOf(catEs[0])] + '）'; cs.append(o0);
       Object.keys(SITE_LABEL).forEach((f) => { const o = document.createElement('option'); o.value = f; o.textContent = SITE_LABEL[f]; cs.append(o); });
       cs.value = SITE_LABEL[cur] ? cur : '';
