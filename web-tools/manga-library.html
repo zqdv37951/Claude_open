@@ -151,6 +151,28 @@ select.btn { padding-right: 6px; }
 .menu .hint { padding: 4px 10px 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .banner .grow { flex: 1; min-width: 160px; }
 
+/* 模式列：批量編輯、顯示隱藏項目、下載隱藏作品封面 */
+.modebar { padding: 10px var(--gutter) 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.modebar .btn { height: 30px; font-size: 12.5px; }
+.btn[aria-pressed="true"]:not(.chip) { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.modebar .mmsg { color: var(--muted); font-size: 12.5px; }
+.tile .hidb { position: absolute; top: 38px; left: 8px; z-index: 3; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(8,10,16,.7); color: #fff; }
+.tile.hid .cv { opacity: .55; }
+.tile .chk { position: absolute; top: 8px; right: 8px; z-index: 4; width: 24px; height: 24px; border-radius: 6px; border: 2px solid #fff; background: rgba(8,10,16,.55); }
+.tile.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tile.sel .chk { background: var(--accent); border-color: var(--accent); }
+.tile.sel .chk::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent-ink); font-weight: 800; font-size: 15px; }
+.tile.bm .sc { display: none; }
+.row.sel { background: var(--surface2); outline: 2px solid var(--accent); outline-offset: -2px; }
+.row .rk { margin-right: 6px; }
+.btn.bdel { color: var(--danger); }
+.btn.bdel.armed { background: var(--danger); color: var(--accent-ink); }
+.batching main { padding-bottom: 170px; }
+.batchbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -12px rgba(0,0,0,.5); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.batchbar .bn { font-weight: 650; margin-right: 4px; }
+.batchbar .bmsg { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
+.batchbar .bmsg.ok { color: var(--ok); }
+.batchbar .bmsg.err { color: var(--danger); }
 .stat { padding: 14px var(--gutter) 2px; color: var(--muted); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap; }
 
 /* ── 封面牆 ── */
@@ -383,10 +405,28 @@ a.btn { text-decoration: none; }
     </div>
   </header>
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+  <div id="modebar" class="modebar">
+    <button id="batchBtn" class="btn" type="button" aria-pressed="false" title="進入編輯模式：勾選多部作品，一次隱藏、改狀態、改類別或刪除">✎ 批量編輯</button>
+    <button id="hidTog" class="btn" type="button" aria-pressed="false" title="顯示或不顯示被隱藏的作品（隱藏的作品預設不載入封面）">🙈 顯示隱藏項目</button>
+    <button id="hidDl" class="btn" type="button" hidden title="把隱藏作品的封面從雲端下載到這個瀏覽器">⬇ 下載隱藏作品封面</button>
+    <span id="hidMsg" class="mmsg" role="status"></span>
+  </div>
   <div id="stat" class="stat"></div>
   <main id="main"></main>
 </div>
 
+<div id="batchBar" class="batchbar" role="region" aria-label="批量編輯" hidden>
+  <span id="batchN" class="bn">已選 0 部</span>
+  <button id="bAll" class="btn" type="button">全選目前顯示的</button>
+  <button id="bNone" class="btn" type="button">取消選取</button>
+  <button id="bHide" class="btn" type="button">🙈 隱藏</button>
+  <button id="bShow" class="btn" type="button">👁 取消隱藏</button>
+  <select id="bTag" class="btn" aria-label="改狀態"></select>
+  <select id="bCat" class="btn" aria-label="改類別"></select>
+  <button id="bDel" class="btn bdel" type="button">🗑 刪除</button>
+  <button id="bDone" class="btn primary" type="button">完成</button>
+  <span id="bMsg" class="bmsg" role="status"></span>
+</div>
 <div id="scrim" class="scrim"></div>
 <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-label="作品詳情" aria-hidden="true">
   <div class="grab" aria-hidden="true"></div>
@@ -841,7 +881,7 @@ const LS = {
 };
 const CFG_KEY = 'lib:cfg', DATA_KEY = 'lib:data', UI_KEY = 'lib:ui';
 let cfg = LS.get(CFG_KEY, { url: '', token: '' });
-const ui = Object.assign({ view: 'wall', sort: 'recent', size: null, theme: 'auto', statuses: [], sites: [], progress: [], favAuthor: false, author: null }, LS.get(UI_KEY, {})); // size 沒設過就用樣式表的預設（手機小一點）
+const ui = Object.assign({ view: 'wall', sort: 'recent', size: null, theme: 'auto', statuses: [], sites: [], progress: [], favAuthor: false, author: null, showHidden: false }, LS.get(UI_KEY, {})); // size 沒設過就用樣式表的預設（手機小一點）
 // 舊版只存單一狀態／網站（status、site 字串）：轉成新的清單
 if (!Array.isArray(ui.statuses)) ui.statuses = [];
 if (!Array.isArray(ui.sites)) ui.sites = [];
@@ -896,6 +936,7 @@ function buildGroups(d) {
     g.title = g.entries[0].comic || g.entries[0].chapter;
     g.author = (g.entries.find((e) => e.author) || {}).author || '';
     g.tag = (ov['tag:' + g.key] || {}).g || '';
+    g.hidden = (ov['hide:' + g.key] || {}).g === '1'; // 隱藏：圖書館平常不顯示、不自動載入封面（搜尋找得到）
     g.note = (ov['note:' + g.key] || {}).g || g.entries.map((e) => (ov['note:' + e.key] || {}).g).find(Boolean) || ''; // 作品的備註優先；沒有就用某一筆紀錄身上的（油猴新增 hanimeone.me 作品時寫的上傳日期；跟著識別碼走，不受改名、合併影響）
     g.fams = [...new Set(g.entries.map((e) => e.fam))];
     const pg = progressOf(g.entries[0]); // 作品的進度 = 最近讀的那一筆（和封面上顯示的一致）
@@ -1025,7 +1066,8 @@ async function syncCovers() {
   if (!connected()) return;
   try {
     const idx = (await api({ type: 'cover_index' })).items || [];
-    const need = idx.filter((it) => { const h = covUrl.get(it.k); return !h || h.t < it.t; }).map((it) => it.k);
+    const hk = hiddenEntryKeys(); // 隱藏作品：這個瀏覽器還沒有封面就不載入（已有的照用）；要看的話按「下載隱藏作品封面」
+    const need = idx.filter((it) => { const h = covUrl.get(it.k); if (!h && hk.has(it.k)) return false; return !h || h.t < it.t; }).map((it) => it.k);
     covProg = { done: 0, total: need.length, err: '' };
     renderStat();
     for (let i = 0; i < need.length; i += 6) {
@@ -1107,6 +1149,7 @@ function fillCover(box, g) {
 const STATUS_ORDER = Object.keys(TAG_LABEL);
 function visibleGroups() {
   let list = filterGroups(groups, query, () => false);
+  if (!ui.showHidden && !query.trim()) list = list.filter((g) => !g.hidden); // 隱藏的作品：沒搜尋、沒開「顯示隱藏項目」就不列出
   // 同一組（狀態／網站）裡選了好幾個是「或」，兩組之間是「且」
   if (ui.statuses.length || ui.sites.length || ui.progress.length || ui.favAuthor) list = list.filter((g) => passSel(g, ui.statuses, ui.progress, ui.sites, ui.favAuthor));
   if (ui.author) list = list.filter((g) => g.authors.some((a) => a.key === ui.author.key));
@@ -1218,8 +1261,9 @@ function renderChips() {
     box.append(b);
     return b;
   };
-  const cnt = (f) => groups.filter(f).length;
-  mk('全部', groups.length, !hasSel() && !ui.author, () => { ui.statuses = []; ui.sites = []; ui.progress = []; ui.favAuthor = false; ui.author = null; saveUi(); render(); }, { 'data-status': '' });
+  const pool = poolOf();
+  const cnt = (f) => pool.filter(f).length;
+  mk('全部', pool.length, !hasSel() && !ui.author, () => { ui.statuses = []; ui.sites = []; ui.progress = []; ui.favAuthor = false; ui.author = null; saveUi(); render(); }, { 'data-status': '' });
   if (ui.author) mk('✍ ' + ui.author.name, cnt((g) => g.authors.some((a) => a.key === ui.author.key)), true, () => { ui.author = null; saveUi(); render(); }, { 'data-author': ui.author.key, title: '只看這位作者；再點一次取消' }, true);
   // 我的群組：存好的篩選組合，點一下套用（再點一次取消）；套用中的那個旁邊可以改名、刪除
   if (views.length) {
@@ -1242,7 +1286,7 @@ function renderChips() {
   const sep1 = document.createElement('i'); sep1.className = 'sep'; box.append(sep1);
   STATUS_ORDER.forEach((k) => { const n = cnt((g) => g.tag === k); if (n || ui.statuses.includes(k)) mk(TAG_LABEL[k], n, ui.statuses.includes(k), () => { pickChip(ui.statuses, k); saveUi(); render(); }, { 'data-status': k }, true); });
   const none = cnt((g) => !g.tag);
-  if (none && none !== groups.length) mk('沒標記', none, ui.statuses.includes('__none'), () => { pickChip(ui.statuses, '__none'); saveUi(); render(); }, { 'data-status': '__none' }, true);
+  if (none && none !== pool.length) mk('沒標記', none, ui.statuses.includes('__none'), () => { pickChip(ui.statuses, '__none'); saveUi(); render(); }, { 'data-status': '__none' }, true);
   const nUn = cnt((g) => g.pst === 'unread'), nLa = cnt((g) => g.pst === 'latest');
   if (nUn || nLa || ui.progress.length) {
     const sep = document.createElement('i'); sep.className = 'sep'; box.append(sep);
@@ -1254,7 +1298,7 @@ function renderChips() {
     const sepF = document.createElement('i'); sepF.className = 'sep'; box.append(sepF);
     mk('♥ 喜歡的作者', nFav, ui.favAuthor, () => { ui.favAuthor = !ui.favAuthor; saveUi(); render(); }, { 'data-fav': '1', title: '作者是你喜歡的作者的作品' }, true);
   }
-  const fams = Object.keys(SITE_LABEL).filter((f) => groups.some((g) => g.fams.includes(f)));
+  const fams = Object.keys(SITE_LABEL).filter((f) => pool.some((g) => g.fams.includes(f)));
   if (fams.length > 1) {
     const sep = document.createElement('i'); sep.className = 'sep'; box.append(sep);
     fams.forEach((f) => mk(SITE_LABEL[f], cnt((g) => g.fams.includes(f)), ui.sites.includes(f), () => { pickChip(ui.sites, f); saveUi(); render(); }, { 'data-site': f }, true));
@@ -1275,14 +1319,17 @@ function armChip(btn, run) {
     clearTimeout(timer); armed = false; btn.disabled = true; await run();
   });
 }
+const poolOf = () => (ui.showHidden ? groups : groups.filter((g) => !g.hidden)); // 計數用的作品：沒開「顯示隱藏項目」就不含隱藏的
 function renderStat() {
   const el = $('stat');
   if (!data) { el.textContent = ''; return; }
-  const ent = groups.reduce((n, g) => n + g.entries.length, 0);
-  const have = groups.filter((g) => coverOf(g)).length;
-  const parts = ['共 ' + groups.length + ' 部（' + ent + ' 筆網站紀錄）'];
-  if (shown.length !== groups.length) parts.push('符合 ' + shown.length + ' 部');
-  parts.push('封面 ' + have + '/' + groups.length);
+  const pool = poolOf();
+  const ent = pool.reduce((n, g) => n + g.entries.length, 0);
+  const have = pool.filter((g) => coverOf(g)).length;
+  const parts = ['共 ' + pool.length + ' 部（' + ent + ' 筆網站紀錄）'];
+  if (groups.length > pool.length) parts.push('另有 ' + (groups.length - pool.length) + ' 部隱藏');
+  if (shown.length !== pool.length) parts.push('符合 ' + shown.length + ' 部');
+  parts.push('封面 ' + have + '/' + pool.length);
   if (covProg.total && covProg.done < covProg.total) parts.push('下載封面 ' + covProg.done + '/' + covProg.total + '…');
   if (covProg.err) parts.push('封面同步失敗：' + covProg.err);
   if (data.at) parts.push('資料更新於 ' + relTime(data.at));
@@ -1305,8 +1352,10 @@ function tile(g) {
   if (g.tag && TAG_LABEL[g.tag]) { const s = document.createElement('div'); s.className = 'st'; s.textContent = tagIcon(g.tag); s.title = TAG_LABEL[g.tag].replace(/^\S+\s/, ''); b.append(s); }
   if (g.fams.length > 1) { const s = document.createElement('div'); s.className = 'sc'; s.textContent = g.fams.length + ' 個網站'; b.append(s); }
   if (pr.ratio) { const bar = document.createElement('div'); bar.className = 'prog'; bar.style.width = Math.round(pr.ratio * 100) + '%'; b.append(bar); }
+  if (g.hidden) { b.classList.add('hid'); const hb = document.createElement('div'); hb.className = 'hidb'; hb.textContent = '🙈 隱藏'; b.append(hb); }
+  if (batchMode) { b.classList.add('bm'); const ck = document.createElement('span'); ck.className = 'chk'; ck.setAttribute('aria-hidden', 'true'); b.append(ck); paintSel(b); }
   fillCover(b, g);
-  b.addEventListener('click', () => openDrawer(g.key));
+  b.addEventListener('click', () => (batchMode ? (toggleSel(g.key), paintSel(b), renderBatchBar()) : openDrawer(g.key)));
   return b;
 }
 function row(g) {
@@ -1316,7 +1365,8 @@ function row(g) {
   setPlaceholder(th, g); th.style.color = 'rgba(255,255,255,.45)';
   fillCover(th, g);
   const info = document.createElement('div'); info.className = 'info';
-  const tt = document.createElement('div'); tt.className = 'tt'; tt.textContent = (g.tag && TAG_LABEL[g.tag] ? tagIcon(g.tag) + ' ' : '') + g.title;
+  const tt = document.createElement('div'); tt.className = 'tt'; tt.textContent = (g.hidden ? '🙈 ' : '') + (g.tag && TAG_LABEL[g.tag] ? tagIcon(g.tag) + ' ' : '') + g.title;
+  if (batchMode) { const rk = document.createElement('span'); rk.className = 'rk'; tt.prepend(rk); }
   const e = g.entries[0];
   const ss = document.createElement('div'); ss.className = 'ss'; ss.textContent = g.fams.map((f) => SITE_LABEL[f]).join('、') + '　'; const ssp = document.createElement('span'); fillProgress(ssp, e); ss.append(ssp);
   info.append(tt, ss);
@@ -1324,7 +1374,9 @@ function row(g) {
   const rau = document.createElement('div'); rau.className = 'rau' + (g.favAuthor ? ' fav' : ''); rau.textContent = g.author ? (g.favAuthor ? '♥ ' : '') + g.author : '';
   const rt = document.createElement('div'); rt.className = 'rt'; rt.textContent = relTime(e.t);
   b.append(th, info, rau, rt);
-  b.addEventListener('click', () => openDrawer(g.key));
+  if (g.hidden) b.classList.add('hid');
+  if (batchMode) { b.classList.add('bm'); paintSel(b); }
+  b.addEventListener('click', () => (batchMode ? (toggleSel(g.key), paintSel(b), renderBatchBar()) : openDrawer(g.key)));
   return b;
 }
 const CHUNK = 160;
@@ -1337,6 +1389,8 @@ function render() {
   shown = visibleGroups();
   renderChips();
   renderStat();
+  renderModebar();
+  renderBatchBar();
   $('v-wall').setAttribute('aria-pressed', ui.view === 'wall' ? 'true' : 'false');
   $('v-list').setAttribute('aria-pressed', ui.view === 'list' ? 'true' : 'false');
   const main = $('main');
@@ -1412,7 +1466,7 @@ async function deleteEntries(g, entries, whole) {
   const patch = {};
   const have = (k) => data && data.groups && data.groups[k];
   entries.forEach((e) => ['', 'x:', 'up:', 'note:', 'cat:'].forEach((pf) => { if (have(pf + e.key)) patch[pf + e.key] = ''; }));
-  if (whole) ['tag:', 'note:'].forEach((pf) => { if (have(pf + g.key)) patch[pf + g.key] = ''; });
+  if (whole) ['tag:', 'note:', 'hide:'].forEach((pf) => { if (have(pf + g.key)) patch[pf + g.key] = ''; });
   await saveGroups(patch); // 沒有要清的也照送：順便拿回最新的整份資料
   return hadCov && typeof r.coversDeleted !== 'number' ? '（Apps Script 還不是最新版，Drive 裡的封面圖沒有一併刪除：請貼上新版 reading-log.gs 並重新部署）' : '';
 }
@@ -1785,6 +1839,10 @@ function openDrawer(key, focusSel, keepEdit) {
       sc.append(b);
     });
     ed.append(sc);
+    const hb = document.createElement('button'); hb.type = 'button'; hb.className = 'btn'; hb.id = 'hideSel'; hb.style.marginTop = '8px'; hb.setAttribute('aria-pressed', g.hidden ? 'true' : 'false');
+    hb.textContent = g.hidden ? '👁 取消隱藏這部作品' : '🙈 隱藏這部作品'; hb.title = '隱藏後，圖書館平常不列出這部、也不自動載入封面；搜尋找得到，或打開「顯示隱藏項目」';
+    hb.addEventListener('click', () => { const wasHidden = g.hidden; doEdit(() => saveGroups({ ['hide:' + g.key]: wasHidden ? '' : '1' }), wasHidden ? '已取消隱藏' : '已隱藏', '#hideSel').then(() => { if (wasHidden) syncCovers(); }); });
+    ed.append(hb);
     const catEs = g.entries.filter((e) => CAT_EDITABLE.has(origFamOf(e)));
     if (catEs.length) { // 本機資料夾／手動新增的作品：類別用下拉清單選（選項是目前有的所有類別）
       const lc = document.createElement('div'); lc.className = 'lbl'; lc.textContent = '類別'; ed.append(lc);
@@ -2394,6 +2452,7 @@ document.addEventListener('keydown', (e) => {
     if (!$('moreMenu').hidden) { setMenu(false); $('more').focus(); return; }
     if (!$('connect').hidden && connected()) { closeConnect(); return; }
     if (openKey) { closeDrawer(); return; }
+    if (batchMode && !batchBusy) { setBatch(false); return; }
     if (document.activeElement === $('q') && $('q').value) { $('q').value = ''; query = ''; render(); return; }
   }
   if (typing || !$('pick').hidden || !$('bm').hidden || !$('au').hidden || !$('addw').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2415,9 +2474,117 @@ $('drawer').addEventListener('keydown', (e) => {
 addEventListener('online', () => { if (lastError) refresh(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && connected() && data && !loading && Date.now() - data.at > 10 * 60 * 1000) refresh(); }); // 放在背景很久再切回來：自動更新一次
 
+/* ── 隱藏作品、批量編輯 ──
+ * 隱藏：分組設定 hide:<作品鍵>＝1（空＝沒隱藏），跟狀態、類別一樣存在試算表，所有裝置同步。
+ * 隱藏的作品平常不列出（搜尋找得到）；這個瀏覽器還沒有的封面不自動載入，已經有的照用；打開「顯示隱藏項目」後多一個按鈕可以把它們的封面下載下來。
+ * 批量編輯：勾選多部作品，一次隱藏／取消隱藏、改狀態、改類別、刪除。 */
+let batchMode = false, batchMsg = null, batchBusy = false, hidDlBusy = false, hidMsg = '';
+const selSet = new Set();
+const hiddenEntryKeys = () => { const s = new Set(); groups.forEach((g) => { if (g.hidden) g.entries.forEach((e) => s.add(e.key)); }); return s; };
+function toggleSel(key) { if (selSet.has(key)) selSet.delete(key); else selSet.add(key); }
+function paintSel(el) {
+  const on = selSet.has(el.dataset.key);
+  el.classList.toggle('sel', on); el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const rk = el.querySelector('.rk'); if (rk) rk.textContent = on ? '☑' : '☐';
+}
+function paintAllSel() { document.querySelectorAll('#items [data-key]').forEach(paintSel); renderBatchBar(); }
+function renderModebar() {
+  const nHid = groups.filter((g) => g.hidden).length;
+  $('batchBtn').setAttribute('aria-pressed', batchMode ? 'true' : 'false'); $('batchBtn').textContent = batchMode ? '✓ 結束批量編輯' : '✎ 批量編輯';
+  $('hidTog').setAttribute('aria-pressed', ui.showHidden ? 'true' : 'false'); $('hidTog').textContent = (ui.showHidden ? '👁 顯示隱藏項目：開' : '🙈 顯示隱藏項目') + (nHid ? '（' + nHid + '）' : '');
+  const dl = $('hidDl'); dl.hidden = !ui.showHidden;
+  if (ui.showHidden) {
+    const hk = hiddenEntryKeys(); let miss = 0; groups.forEach((g) => { if (g.hidden && !coverOf(g)) miss++; });
+    dl.disabled = hidDlBusy || !connected() || !hk.size;
+    dl.textContent = hidDlBusy ? '下載中 ' + covProg.done + '/' + covProg.total + '…' : '⬇ 下載隱藏作品封面' + (miss ? '（' + miss + ' 部沒有圖）' : '');
+  }
+  $('hidMsg').textContent = hidMsg;
+  document.body.classList.toggle('batching', batchMode);
+}
+function renderBatchBar() {
+  const bar = $('batchBar'); bar.hidden = !batchMode;
+  if (!batchMode) return;
+  $('batchN').textContent = '已選 ' + selSet.size + ' 部';
+  const m = $('bMsg'); m.className = 'bmsg' + (batchMsg ? ' ' + batchMsg.cls : ''); m.textContent = batchMsg ? batchMsg.text : '';
+  [...bar.querySelectorAll('button, select')].forEach((x) => { if (x.id !== 'bDone' && x.id !== 'bAll') x.disabled = batchBusy || (x.id !== 'bNone' && !selSet.size) || (x.id === 'bNone' && !selSet.size); });
+  $('bAll').disabled = batchBusy; $('bDone').disabled = batchBusy;
+}
+function setBatch(on) {
+  batchMode = on; selSet.clear(); batchMsg = null;
+  if (on && openKey) closeDrawer();
+  render();
+}
+async function runBatch(build, okText, after) {
+  const gs = groups.filter((g) => selSet.has(g.key));
+  if (!gs.length) return;
+  const patch = {}; let skipped = 0;
+  gs.forEach((g) => { const p = build(g); if (!p) skipped += 1; else Object.assign(patch, p); });
+  if (!Object.keys(patch).length) { batchMsg = { cls: 'err', text: '選的作品都不適用，沒有改任何東西' }; renderBatchBar(); return; }
+  batchBusy = true; batchMsg = { cls: '', text: '儲存中…' }; renderBatchBar();
+  try {
+    await saveGroups(patch);
+    batchMsg = { cls: 'ok', text: '✓ ' + okText(gs.length - skipped) + (skipped ? '；略過 ' + skipped + ' 部（不適用）' : '') };
+    selSet.clear(); batchBusy = false; render();
+    if (after) after();
+  } catch (err) { batchBusy = false; batchMsg = { cls: 'err', text: '✗ ' + (err && err.message ? err.message : err) }; renderBatchBar(); }
+}
+async function batchDelete() {
+  const gs = groups.filter((g) => selSet.has(g.key));
+  batchBusy = true; let done = 0, err = '';
+  for (const g of gs) {
+    batchMsg = { cls: '', text: '刪除中 ' + done + '/' + gs.length + '…' }; renderBatchBar();
+    try { await deleteEntries(g, g.entries, true); done += 1; } catch (e) { err = e && e.message ? e.message : String(e); break; }
+  }
+  batchBusy = false; selSet.clear();
+  batchMsg = err ? { cls: 'err', text: '✗ 已刪除 ' + done + ' 部，其餘停止：' + err } : { cls: 'ok', text: '✓ 已刪除 ' + done + ' 部' };
+  render();
+}
+async function downloadHiddenCovers() {
+  if (hidDlBusy || !connected()) return;
+  hidDlBusy = true; hidMsg = ''; covProg = { done: 0, total: 0, err: '' }; renderModebar();
+  try {
+    const hk = hiddenEntryKeys();
+    const need = ((await api({ type: 'cover_index' })).items || []).filter((it) => hk.has(it.k) && !covUrl.has(it.k)).map((it) => it.k);
+    covProg = { done: 0, total: need.length, err: '' }; renderModebar();
+    for (let i = 0; i < need.length; i += 6) {
+      const res = await api({ type: 'cover_get', keys: need.slice(i, i + 6) });
+      for (const it of res.items || []) await storeCover(it);
+      covProg.done = Math.min(need.length, i + 6); renderModebar();
+    }
+    hidMsg = need.length ? '✓ 已下載 ' + need.length + ' 張封面' : '沒有要下載的（都已經下載過，或雲端沒有封面）';
+  } catch (e) { hidMsg = '✗ ' + (e && e.message ? e.message : e); }
+  hidDlBusy = false; renderModebar(); renderStat();
+}
+function initBatchBar() {
+  const st = $('bTag'); st.append(new Option('改狀態…', ''));
+  STATUS_ORDER.forEach((k) => st.append(new Option(TAG_LABEL[k], k))); st.append(new Option('取消狀態', '__clear'));
+  const ct = $('bCat'); ct.append(new Option('改類別…', ''));
+  ct.append(new Option('預設類別', '__def')); Object.keys(SITE_LABEL).forEach((f) => ct.append(new Option(SITE_LABEL[f], f)));
+  $('batchBtn').addEventListener('click', () => setBatch(!batchMode));
+  $('bDone').addEventListener('click', () => setBatch(false));
+  $('hidTog').addEventListener('click', () => { ui.showHidden = !ui.showHidden; hidMsg = ''; saveUi(); render(); });
+  $('hidDl').addEventListener('click', downloadHiddenCovers);
+  $('bAll').addEventListener('click', () => { shown.forEach((g) => selSet.add(g.key)); paintAllSel(); });
+  $('bNone').addEventListener('click', () => { selSet.clear(); paintAllSel(); });
+  $('bHide').addEventListener('click', () => runBatch((g) => ({ ['hide:' + g.key]: '1' }), (n) => n + ' 部已隱藏'));
+  $('bShow').addEventListener('click', () => runBatch((g) => ({ ['hide:' + g.key]: '' }), (n) => n + ' 部已取消隱藏', syncCovers));
+  st.addEventListener('change', () => { const v = st.value; st.value = ''; if (!v) return; runBatch((g) => ({ ['tag:' + g.key]: v === '__clear' ? '' : v }), (n) => n + ' 部' + (v === '__clear' ? '已取消狀態' : '狀態已改成「' + TAG_LABEL[v].replace(/^\S+\s/, '') + '」')); });
+  ct.addEventListener('change', () => {
+    const v = ct.value; ct.value = ''; if (!v) return;
+    runBatch((g) => { const es = g.entries.filter((e) => CAT_EDITABLE.has(origFamOf(e))); if (!es.length) return null; const p = {}; es.forEach((e) => { p['cat:' + e.key] = v === '__def' ? '' : v; }); return p; }, (n) => n + ' 部' + (v === '__def' ? '類別已改回預設' : '類別已改成「' + SITE_LABEL[v] + '」'));
+  });
+  const del = $('bDel'); let armT = 0;
+  const disarm = () => { clearTimeout(armT); del.classList.remove('armed'); del.textContent = '🗑 刪除'; };
+  del.addEventListener('click', async () => {
+    if (!selSet.size) return;
+    if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = '確定刪除 ' + selSet.size + ' 部？'; armT = setTimeout(disarm, 4000); return; }
+    disarm(); await batchDelete();
+  });
+}
+
 /* ── 啟動 ── */
 (async function start() {
-  applyTheme(); applySize(); $('sort').value = ui.sort;
+  applyTheme(); applySize(); $('sort').value = ui.sort; initBatchBar();
   $('theme').title = '主題：' + ({ auto: '跟隨系統', dark: '深色', light: '淺色' })[ui.theme];
   render(); // 先用快取的資料畫出來（不等封面），封面從 IndexedDB 讀好後再補上
   if (!connected()) { openConnect(true); return; }
