@@ -176,7 +176,7 @@ ffmpeg -i in.MOV -map 0:v:0 -map 0:a:0? \
 
 ## 旅行行程頁：日程裡的活動名稱，點了跳到「同期活動慶典」的對應卡片（使用者指定要記住的做法）
 
-做法（資料欄位、渲染、CSS、為什麼這樣做、驗證步驟）已收進 travel-plan-aston skill，**單一住所在** `.claude/skills/travel-plan-aston/assets/conditional-features.md#events`，這裡不重複，改那裡。使用者指定把「同期活動慶典」章節做成 skill 的正式功能；**這次只寫文件，沒有在 `validate.js`／`probe.js` 加檢查**，要補檢查先問使用者。做法用 modern-web-guidance 的 `accessibility` 審查過。第一個實作是 `travel-itineraries/hiroshima-6-day-itinerary.html`。
+做法（資料欄位、渲染、CSS、為什麼這樣做、驗證步驟）已收進 travel-plan-aston skill，**單一住所在** `.claude/skills/travel-plan-aston/assets/conditional-features.md#events`，這裡不重複，改那裡。使用者指定把「同期活動慶典」章節做成 skill 的正式功能；`validate.js` 與 `probe.js` 已補對應的檢查與合成陽性（使用者選了「文件＋檢查」那一版）。做法用 modern-web-guidance 的 `accessibility` 審查過。第一個實作是 `travel-itineraries/hiroshima-6-day-itinerary.html`。
 
 使用者的偏好：
 1. 站點「標題本身就是活動」的都加（廣島頁目前有聖誕市集、Dreamination 開幕夜、嚴島夜間特別拜觀，共 3 個）。

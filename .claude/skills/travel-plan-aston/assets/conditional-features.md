@@ -195,7 +195,7 @@ trip.events = {
 
 - 每列的日期、時間、費用都要有來源（`src`／`url`）；查不到就寫「沒查到」，不要補。
 - 區塊 id 用 `#events`，排在「逐日行程」之前：讀者先知道有哪些活動，再看哪天去。
-- **`validate.js` 目前不檢查本節**（只靠這份文件）；`eventRef` 指到不存在的 id 這類錯誤要自己對照。
+- **`validate.js` 會擋本節的錯誤**：`eventRef` 指到不存在的 `id`；`id` 重複或格式不對；`trip.events` 有給、頁面卻沒讀；有 `eventRef` 卻沒渲染連結或目標；目標沒有 `tabindex="-1"`。`probe.js` 對每一條都有合成陽性。
 
 ### 行程裡的活動名稱連到活動卡片（`eventRef`）
 
