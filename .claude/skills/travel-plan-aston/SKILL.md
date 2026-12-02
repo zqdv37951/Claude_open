@@ -15,7 +15,7 @@ description: 把旅行行程做成美觀、離線可讀、手機優先的單一�
 |---|---|---|
 | `assets/page-contract.md` | **一律適用**：`trip` 資料結構（`page-contract.md#trip-data`）、區塊順序（`page-contract.md#block-order`）、必做區塊（`page-contract.md#blocks`）、外文註解（`page-contract.md#glossary`）、硬性約束（`page-contract.md#constraints`） | 組資料前、生成前 |
 | `assets/engine-contract.md` | **引擎**：函式簽章（`engine-contract.md#api`）、class 樣式責任（`engine-contract.md#engine-classes`）、卡片牆／附近面板／地圖連結規則、回歸測試（`engine-contract.md#tests`） | 生成前、內聯引擎時 |
-| `assets/conditional-features.md` | **條件式**：`transit` 取代航班住宿（`conditional-features.md#transit`）、雙方案 A/B（`conditional-features.md#dual-plans`）、季節狀態標籤（`conditional-features.md#season-status`） | 組資料前判斷觸發條件 |
+| `assets/conditional-features.md` | **條件式**：`transit` 取代航班住宿（`conditional-features.md#transit`）、雙方案 A/B（`conditional-features.md#dual-plans`）、季節狀態標籤（`conditional-features.md#season-status`）、同期活動慶典與行程連結（`conditional-features.md#events`） | 組資料前判斷觸發條件 |
 | `references/research-guide.md` | 聯網調研規範、第三方 skill 適配 | 調研階段 |
 
 另有 `references/design-guidelines.md`（沒有專業設計 skill 時的內建美學準則，含固定色票 `design-guidelines.md#palette`、佈局 `design-guidelines.md#layout`、卡片視覺 `design-guidelines.md#poi-visuals`、狀態標籤 `design-guidelines.md#status-visuals`、雙方案 `design-guidelines.md#dual-plan-visuals`、細節 `design-guidelines.md#details`）與 `references/porting-to-other-agents.md`（跨 Agent 適配）。
@@ -64,7 +64,7 @@ description: 把旅行行程做成美觀、離線可讀、手機優先的單一�
 
 3. **查證紀律：看事實之間的「模式」，不只看單條事實。** 營業時間、季節收季日、票價、封路——每一條都要搜過再寫，絕不憑記憶。更重要的是**把查到的結果橫向擺在一起看**：曾經有一趟落磯山行程，五個獨立查詢（纜車、冰川行程、湖區道路、接駁訂位、歷史村）全部回傳同一個日期——那天正好是旅客的回程日，整個行程的排法因此完全改寫。**那個模式才是這趟調研最有價值的產出，而任何單一查詢都揭露不了它。** 季節性目的地尤其要把「收季日」當成跟營業時間同等的必查項（對應 `conditional-features.md#season-status`）。查不到就如實標「請出發前確認」並附官方連結，含糊而誠實勝過肯定而錯誤。**另外注意查證的副產物**：查「要不要訂位」時會一併看到營業日，那常常會揭露行程本身排不進去（把週一休的餐廳排在週一午餐）——那個發現比訂票資訊更值錢，要當場寫回行程（`page-contract.md#booking`）。
 
-4. **組資料**：按 `assets/page-contract.md#trip-data` 組織 `trip`。同時逐一判斷 `assets/conditional-features.md` 的三項觸發條件。
+4. **組資料**：按 `assets/page-contract.md#trip-data` 組織 `trip`。同時逐一判斷 `assets/conditional-features.md` 的各項觸發條件。
 
 5. **生成風格化 HTML**：優先呼叫專業設計 skill（`frontend-design` 或 `huashu-design`，任一已安裝即用）；兩者都沒有時按 `references/design-guidelines.md` 自己出。無論哪種方式都要嚴格遵守 `assets/page-contract.md` 與 `assets/engine-contract.md`：
    - 內聯 `map.js`、`reminders.js`、`poi.js`（保證單檔）。**內聯完立刻照 `engine-contract.md#engine-classes` 那張表核對 CSS**——三個引擎只輸出語意 class，樣式全由頁面負責；漏了 `map.js` 的 `.route-pin` 會讓地圖示記**全部隱形**（元素數量還是對的，讀程式碼與數元素都抓不到），漏了 `reminders.js` 的 `.todo-*` 會讓頁頂清單退化成裸列表。

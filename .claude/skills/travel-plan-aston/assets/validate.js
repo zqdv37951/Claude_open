@@ -466,6 +466,51 @@ function validateHTML(html) {
       }
     })();
 
+    // trip.events 與 slot.eventRef（conditional-features.md#events）。
+    // 這是兩種「資料有給、頁面沒做」加一種「連結指到空氣」：events 有給卻沒渲染、eventRef 有給卻沒渲染連結與目標、
+    // eventRef 指到不存在的 id。後一種最難看出來——點了沒反應，也不會報錯。
+    // 通則同上：每新增一個會出現在畫面上的欄位，就要同時新增一條「有給卻沒渲染」的檢查。
+    (function () {
+      var rows = (trip.events && trip.events.rows) || [];
+      var evDays = (trip.plans && trip.plans.length)
+        ? trip.plans.reduce(function (a, p) { return a.concat(p.days || []); }, [])
+        : (trip.days || []);
+      var refs = [];
+      evDays.forEach(function (d) {
+        (d.slots || []).forEach(function (x) { if (x && x.eventRef) refs.push(x.eventRef); });
+      });
+      var seen = {}, dup = [], badFmt = [];
+      rows.forEach(function (r) {
+        if (!r || r.id === undefined || r.id === null || r.id === '') return;
+        if (!/^[A-Za-z0-9-]+$/.test(String(r.id))) badFmt.push(String(r.id));
+        if (seen[r.id]) dup.push(String(r.id));
+        seen[r.id] = true;
+      });
+      if (dup.length) errors.push('trip.events.rows 有重複的 id：' + dup.join('、') + ' —— 錨點會指到第一張卡片（conditional-features.md#events）');
+      if (badFmt.length) errors.push('trip.events.rows 的 id 只能用英數與連字號：' + badFmt.join('、') + '（conditional-features.md#events）');
+      var missing = refs.filter(function (r) { return !seen[r]; });
+      if (missing.length) {
+        errors.push('有 ' + missing.length + ' 個 slot 的 eventRef 在 trip.events.rows 裡找不到對應的 id：' + missing.join('、')
+          + ' —— 點了不會跳到任何地方（conditional-features.md#events）');
+      }
+      if (rows.length && outside.indexOf('trip.events') === -1) {
+        errors.push('有 ' + rows.length + ' 列 trip.events.rows，但頁面完全沒讀這個欄位 —— '
+          + '活動只存在於 trip-data 裡，讀者看不到（conditional-features.md#events）');
+      }
+      if (refs.length) {
+        if (outside.indexOf('eventRef') === -1 || outside.indexOf('#ev-') === -1) {
+          errors.push('有 ' + refs.length + ' 個 slot 帶 eventRef，但頁面沒有渲染成連結（要輸出 href="#ev-<id>"）'
+            + '（conditional-features.md#events）');
+        }
+        if (outside.indexOf('id="ev-') === -1) {
+          errors.push('有 eventRef，但活動卡片沒有 id="ev-<id>" 可以跳過去（conditional-features.md#events）');
+        } else if (!/id="ev-[^>]*tabindex="-1"/.test(outside)) {
+          warnings.push('活動卡片的跳轉目標沒有 tabindex="-1" —— 跳過去後焦點不會落在標題上，'
+            + '螢幕閱讀器與放大鏡使用者會迷路（conditional-features.md#events）');
+        }
+      }
+    })();
+
     // 住宿選項的訂房連結有給就必須渲染。
     // 這個洞是自己踩到的：bookingUrl 機制先做在時間軸站點上，卻忘了延伸到 hotelAreas——
     // 而住宿是整趟最需要訂的東西。當時在資料裡放了 actionLink，頁面完全沒讀，

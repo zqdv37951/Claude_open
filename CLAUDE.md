@@ -176,14 +176,12 @@ ffmpeg -i in.MOV -map 0:v:0 -map 0:a:0? \
 
 ## 旅行行程頁：日程裡的活動名稱，點了跳到「同期活動慶典」的對應卡片（使用者指定要記住的做法）
 
-用在 `travel-itineraries/*.html`（travel-plan-aston 產生的單檔行程頁）。逐日行程裡出現的活動（例如「ひろしまクリスマスマーケット」），點它的**標題文字**要跳到「同期活動慶典」章節裡同一個活動的卡片，看日期、時間、費用與來源。第一個實作是 `hiroshima-6-day-itinerary.html` 的聖誕市集（之後使用者要求「其他類似行程也套用」，又加了 Dreamination 與夜間特別拜觀），做法寫成可重複使用。
+做法（資料欄位、渲染、CSS、為什麼這樣做、驗證步驟、`validate.js` 擋什麼）已收進 travel-plan-aston skill，**單一住所在** `.claude/skills/travel-plan-aston/assets/conditional-features.md#events`，這裡不重複，改那裡。做法用 modern-web-guidance 的 `accessibility` 審查過（跳轉目標放在卡片標題並加 `tabindex="-1"`、連結名稱不只靠 `title`、不寫 `:focus{outline:none}`）。第一個實作是 `travel-itineraries/hiroshima-6-day-itinerary.html`。
 
-1. **資料**（`<script id="trip-data">` 的 JSON）：活動那一列加 `"id":"xmas-market"`（英數與連字號，頁內唯一）；逐日行程裡對應的站點加 `"eventRef":"xmas-market"`（同一個值）。有 `eventRef` 的站點，標題不再走 `linkOrPlain`（外部連結），改成站內連結。
-2. **渲染**：站點標題輸出 `<a class="ev-ref" href="#ev-<eventRef>" title="跳到「同期活動慶典」的說明">名稱</a>`；活動卡片 `<article class="ev-card …" id="ev-<id>" tabindex="-1">`。
-3. **CSS**：`.ev-card{scroll-margin-top:70px}`（停在固定導覽列下面，不被蓋住）；`.ev-card:target{outline:3px solid var(--teal);outline-offset:3px;box-shadow:0 0 0 6px var(--teal-soft)}`（被指到的卡片醒目，用外框不用動畫，減少動態偏好也有效）；`.ev-ref` 用青綠點線底線加 ↓ 提示是可點的。**不要加 `.ev-card:focus{outline:none}`**——它會蓋掉 `:target` 的外框，點了之後高亮就不見（第一次實作踩過）。
-4. **驗證**（Playwright，桌面與手機都要）：點連結後 `location.hash` 對、卡片 `getBoundingClientRect().top` 約 70（在導覽列下方）、`:target` 是那張卡、外框是 solid；按瀏覽器「上一頁」要回到原本在行程裡的位置；鍵盤 Tab 到連結按 Enter 也能跳；axe 0 項違規。
-5. **哪些站點要加**：站點「標題本身就是活動」的都加（廣島頁目前有聖誕市集、Dreamination 開幕夜、嚴島夜間特別拜觀，共 3 個）。活動只出現在標籤（`seasonal`）或說明文字裡、標題是別的地點的站點（例如 12/7 表參道商店街裡的「Back to the MEIJI」展、12/3 廣島站裡的 HIROSHIMA STATION CHRISTMAS）不加——標題連過去會讓人以為整個地點就是那個活動；要加先問使用者。
-6. 其他行程頁（淺草、江之島、台場、卡加利）目前沒有「同期活動慶典」章節，沒有東西可連；將來哪一頁新增了活動章節，再照這一節做。
+使用者的偏好：
+1. 站點「標題本身就是活動」的都加（廣島頁目前有聖誕市集、Dreamination 開幕夜、嚴島夜間特別拜觀，共 3 個）。
+2. 活動只出現在標籤（`seasonal`）或說明文字裡、標題是別的地點的站點（例如 12/7 表參道商店街裡的「Back to the MEIJI」展、12/3 廣島站裡的 HIROSHIMA STATION CHRISTMAS）不加——標題連過去會讓人以為整個地點就是那個活動；要加先問使用者。
+3. 其他行程頁（淺草、江之島、台場、卡加利）目前沒有「同期活動慶典」章節，沒有東西可連；將來哪一頁新增了活動章節，再照 skill 做。
 
 ## Drive 資料夾重整：共用與備份資料夾的規則（血淚教訓）＋做法
 

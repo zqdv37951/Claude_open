@@ -177,6 +177,29 @@ if (!page) {
         (h) => h.replace(/bookingUrl/g, 'xxB1').replace(/actionLink/g, 'xxB2')), '住宿渲染完全沒讀'],
     ['住宿 bookingUrl 不是完整網址', () => withTrip((t) => {
         t.hotelAreas[1].options[0].bookingUrl = '/booking'; }), '不是完整網址'],
+    // trip.events／eventRef（conditional-features.md#events）。母本可能沒有 events，所以每條都先把
+    // 需要的資料造出來，再破壞「頁面那一側」，讓探測不綁在某一份檔案的形狀上。
+    ['eventRef 指到不存在的 id', () => withTrip((t) => {
+        t.events = { rows: [{ id: 'a-1', name: 'x', status: 'in' }] };
+        firstSlot(t).eventRef = 'no-such-id'; }), '找不到對應的 id'],
+    ['events 的 id 重複', () => withTrip((t) => {
+        t.events = { rows: [{ id: 'dup', name: 'x' }, { id: 'dup', name: 'y' }] }; }), '重複的 id'],
+    ['events 的 id 格式不對', () => withTrip((t) => {
+        t.events = { rows: [{ id: 'a b', name: 'x' }] }; }), '只能用英數與連字號'],
+    ['events 有給卻沒渲染', () => withTripAndOutside((t) => {
+        t.events = { rows: [{ id: 'a', name: 'x' }] }; },
+        (h) => h.replace(/trip\.events/g, 'xxEv1')), '頁面完全沒讀這個欄位'],
+    ['eventRef 有給卻沒渲染連結', () => withTripAndOutside((t) => {
+        t.events = { rows: [{ id: 'a', name: 'x' }] }; firstSlot(t).eventRef = 'a'; },
+        (h) => h.replace(/eventRef/g, 'xxEv2').replace(/#ev-/g, '#zz-')), '沒有渲染成連結'],
+    ['eventRef 有給但卡片沒有 id', () => withTripAndOutside((t) => {
+        t.events = { rows: [{ id: 'a', name: 'x' }] }; firstSlot(t).eventRef = 'a'; },
+        (h) => h.replace(/id="ev-/g, 'data-x="ev-')), '沒有 id="ev-<id>"'],
+    ['eventRef 目標沒有 tabindex', () => withTripAndOutside((t) => {
+        t.events = { rows: [{ id: 'a', name: 'x' }] }; firstSlot(t).eventRef = 'a'; },
+        // 母本可能沒有活動卡片的渲染；與其標成打不到，自己塞一個沒有 tabindex 的目標進去。
+        (h) => h.replace(/(id="ev-[^>]*?)tabindex="-1"/g, '$1data-t="0"')
+               .replace('</body>', '<h3 id="ev-probe">x</h3></body>')), '沒有 tabindex="-1"'],
     ['carPlan 有給卻沒渲染', () => withTripAndOutside((t) => {
         t.carPlan = { recommendation: { choice: 'a', why: 'b', totalCAD: 'c' } }; },
         (h) => h.replace(/carPlan/g, 'xxZ')), '沒有讀這個欄位'],
