@@ -857,6 +857,20 @@ const MANUAL_HOST = 'manual.local', MANUAL_BASE = 'https://' + MANUAL_HOST + '/m
 SITES.push({ id: 'manual', match: /^manual\.local$/i }, { id: 'Hanime', match: /(^|\.)hanimeone\.me$/i });
 SITE_LABEL.manual = '手動新增';
 SITE_LABEL.Hanime = '成人動畫'; // hanimeone.me（油猴選單新增的作品：網站記 manual.local、網址是影片頁，下面的 catOf 會把它歸到這個類別）
+/* ── bzmh.org 和 twmanga 分成兩個網站 ──
+ * 油猴腳本把 twmanga.com／baozimh.com／twbzmg.com／bzmh.org 都當「包子漫畫」一個網站，同一部書的鍵相同（twmanga:/comic/<書代號>）。
+ * 圖書館把 bzmh.org 的紀錄獨立出來：網站 bzmh、鍵 bzmh:/comic/<書代號>，同一部書因為書名相同仍歸在同一部作品，各自有進度與連結。
+ * 腳本那邊存的封面、最新話數（up:）、截圖仍然掛在原本的鍵（e.ck）底下，兩個網站共用——要找它們時一律用 ckOf(e)。 */
+const BZ_HOST = /(^|\.)bzmh\.org$/i;
+function splitBzmh(e) { if (e && e.fam === 'twmanga' && BZ_HOST.test(e.host || '')) { e.ck = e.key; e.fam = 'bzmh'; e.key = 'bzmh:' + e.key.slice('twmanga:'.length); } return e; }
+const ckOf = (e) => e.ck || e.key; // 封面／最新話數／截圖在腳本那邊的鍵
+const ckeysOf = (g) => [...new Set(g.entries.map(ckOf))];
+SITE_LABEL.twmanga = 'twmanga'; SITE_LABEL.bzmh = 'bzmh';
+{ // 篩選列和類別選單的順序：bzmh 緊接在 twmanga 後面
+  const ent = Object.keys(SITE_LABEL).filter((k) => k !== 'bzmh').map((k) => [k, SITE_LABEL[k]]);
+  Object.keys(SITE_LABEL).forEach((k) => { delete SITE_LABEL[k]; });
+  ent.forEach(([k, v]) => { SITE_LABEL[k] = v; if (k === 'twmanga') SITE_LABEL.bzmh = 'bzmh'; });
+}
 const origFamOf = (e) => e.origFam || e.fam; // 改類別前的來源（gallery／manual／網站）
 const hasLink = (e) => !(origFamOf(e) === 'manual' && String(e.url || '').startsWith(MANUAL_BASE));
 /* ── 類別 ── 作品的類別就是 e.fam（篩選、搜尋 site:、標籤都用它）。本機資料夾（gallery）和手動新增（manual）的紀錄可以改類別：
@@ -916,7 +930,7 @@ const connected = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(cfg.url
 /* ── 資料 → 作品 ── 和書架同一套判斷：手動設定 → 別名字典 → 正規化書名 */
 function buildGroups(d) {
   const map = new Map();
-  (d.rows || []).forEach((r) => { try { const e = r && rowEntry(r); if (e) mergeInto(map, e); } catch (err) { /* 壞掉的一列：略過 */ } });
+  (d.rows || []).forEach((r) => { try { const e = r && rowEntry(r); if (e) mergeInto(map, splitBzmh(e)); } catch (err) { /* 壞掉的一列：略過 */ } });
   const ov = overrides({ sgroups: d.groups || {}, lgroups: {} });
   const gs = new Map();
   map.forEach((e) => {
@@ -926,7 +940,7 @@ function buildGroups(d) {
     const gk = (ov[e.key] && ov[e.key].g) || (al && al.g) || (nk ? 'n:' + nk : 'k:' + e.key);
     let g = gs.get(gk);
     if (!g) { g = { key: gk, entries: [], t: 0 }; gs.set(gk, g); }
-    try { const u = JSON.parse((ov['up:' + e.key] || {}).g || 'null'); if (u && (u.n || u.c)) e.upd = { n: Number(u.n) || 0, c: Number(u.c) || 0, t: Number((ov['up:' + e.key] || {}).t) || 0 }; } catch (err) { /* 壞掉的更新資訊：略過 */ }
+    try { const u = JSON.parse((ov['up:' + ckOf(e)] || {}).g || 'null'); if (u && (u.n || u.c)) e.upd = { n: Number(u.n) || 0, c: Number(u.c) || 0, t: Number((ov['up:' + ckOf(e)] || {}).t) || 0 }; } catch (err) { /* 壞掉的更新資訊：略過 */ }
     g.entries.push(e);
     g.t = Math.max(g.t, e.t);
   });
@@ -1007,7 +1021,7 @@ let updOneWaitMs = 180000;
 async function checkLatest(g) {
   if (!connected()) throw new Error('還沒有連線');
   if (!bridgeOn()) throw new Error('需要油猴腳本 v3.28.0 以上：圖書館自己連不到各漫畫網站，要請腳本去查。請更新腳本，並確認它在這個網頁有啟用（Tampermonkey 的圖示上要看得到這支腳本）');
-  const keys = g.entries.map((e) => e.key);
+  const keys = ckeysOf(g);
   const r = await new Promise((resolve) => {
     let timer = 0;
     const on = () => {
@@ -1033,7 +1047,7 @@ async function checkLatest(g) {
 let coverWaitMs = 90000;
 async function refreshCover(g, say) {
   if (!connected()) throw new Error('還沒有連線');
-  const keys = g.entries.map((e) => e.key);
+  const keys = ckeysOf(g);
   if (bridgeOn()) {
     say('更新中…（請油猴腳本到網站抓這部的封面）');
     const r = await new Promise((resolve) => {
@@ -1081,7 +1095,7 @@ async function syncCovers() {
 // 這一部的封面：自訂的優先，其次任何一筆有圖的
 function coverOf(g) {
   let best = null;
-  for (const e of g.entries) { const h = covUrl.get(e.key); if (h && (!best || (h.c && !best.c))) best = h; }
+  for (const e of g.entries) { const h = covUrl.get(ckOf(e)); if (h && (!best || (h.c && !best.c))) best = h; }
   return best;
 }
 const stripLead = (t) => String(t || '').replace(/^(?:\s*(?:\[[^\]]*\]|\([^)]*\)|【[^】]*】|（[^）]*）))+\s*/, '') || String(t || '');
@@ -1100,8 +1114,8 @@ function b64FromBytes(u) { let t = ''; for (let i = 0; i < u.length; i += 0x8000
 // 這部的封面要存在哪個鍵：已經有自訂的就換它，其次是任何一筆有圖的，都沒有就用第一筆紀錄
 function coverKeyOf(g) {
   let any = '';
-  for (const e of g.entries) { const h = covUrl.get(e.key); if (h && h.c) return e.key; if (h && !any) any = e.key; }
-  return any || g.entries[0].key;
+  for (const e of g.entries) { const h = covUrl.get(ckOf(e)); if (h && h.c) return ckOf(e); if (h && !any) any = ckOf(e); }
+  return any || ckOf(g.entries[0]);
 }
 // 自己上傳的封面：超過 1 MB 才縮小（1 MB 以下的原檔不動；縮到小於 1 MB 為止），回傳縮了多少。縮圖的程式是腳本抽出來的（imageShrink），兩邊一樣
 async function uploadCover(g, file) {
@@ -1133,7 +1147,7 @@ function repaintCovers() {
 function paintCover(k) {
   document.querySelectorAll('[data-covkey]').forEach((box) => {
     const g = groups.find((x) => x.key === box.dataset.gk);
-    if (!g || !g.entries.some((e) => e.key === k)) return;
+    if (!g || !g.entries.some((e) => ckOf(e) === k)) return;
     fillCover(box, g);
   });
 }
@@ -1458,14 +1472,18 @@ async function saveGroups(patch) {
 async function deleteEntries(g, entries, whole) {
   const items = entries.flatMap((e) => e.srcRows || []);
   if (!items.length) throw new Error('找不到這部的原始紀錄');
-  const covKeys = whole ? entries.map((e) => e.key) : []; // 整部刪除才連 Drive 的封面圖一起刪（只刪某個網站的紀錄時，那張封面可能還是這部在用，不動）
+  const usedElse = (k) => groups.some((x) => x.entries.some((en) => !entries.includes(en) && ckOf(en) === k)); // 還有別的紀錄（例如 twmanga 和 bzmh 同一部）在用的封面／更新資訊不能刪
+  const covKeys = whole ? [...new Set(entries.map(ckOf))].filter((k) => !usedElse(k)) : []; // 整部刪除才連 Drive 的封面圖一起刪（只刪某個網站的紀錄時，那張封面可能還是這部在用，不動）
   const hadCov = covKeys.some((k) => covUrl.has(k));
   const r = await api({ type: 'delete', items, coverKeys: covKeys });
   if (typeof r.deleted !== 'number') throw new Error('試算表的 Apps Script 是舊版，不支援刪除：請貼上新版 reading-log.gs 並重新部署');
   if (covKeys.length) await dropCovers(covKeys);
   const patch = {};
   const have = (k) => data && data.groups && data.groups[k];
-  entries.forEach((e) => ['', 'x:', 'up:', 'note:', 'cat:'].forEach((pf) => { if (have(pf + e.key)) patch[pf + e.key] = ''; }));
+  entries.forEach((e) => {
+    ['', 'x:', 'note:', 'cat:'].forEach((pf) => { if (have(pf + e.key)) patch[pf + e.key] = ''; });
+    const uk = 'up:' + ckOf(e); if (!usedElse(ckOf(e)) && have(uk)) patch[uk] = '';
+  });
   if (whole) ['tag:', 'note:', 'hide:'].forEach((pf) => { if (have(pf + g.key)) patch[pf + g.key] = ''; });
   await saveGroups(patch); // 沒有要清的也照送：順便拿回最新的整份資料
   return hadCov && typeof r.coversDeleted !== 'number' ? '（Apps Script 還不是最新版，Drive 裡的封面圖沒有一併刪除：請貼上新版 reading-log.gs 並重新部署）' : '';
@@ -1496,8 +1514,9 @@ function bookmarksFrom(d) {
     const m = /^bm:(\d+)@(.+)$/.exec(k), v = gs[k];
     if (!m || !v || !v.g) return;
     try {
-      const meta = JSON.parse(v.g), fam = famOf(meta.site || '') || '';
-      const cid = fam ? cidOf(fam, meta.toc || '', m[2]) : '';
+      const meta = JSON.parse(v.g); let fam = famOf(meta.site || '') || '';
+      let cid = fam ? cidOf(fam, meta.toc || '', m[2]) : '';
+      if (fam === 'twmanga' && BZ_HOST.test(meta.site || '')) { fam = 'bzmh'; if (cid) cid = 'bzmh:' + cid.slice('twmanga:'.length); }
       out.push({ k, page: Number(m[1]), url: m[2], comic: String(meta.comic || ''), chapter: String(meta.chapter || ''), fam, ek: cid || (fam + '|' + (meta.comic || '')), t: Number(v.t) || 0 });
     } catch (e) { /* 壞掉的書籤：略過 */ }
   });
@@ -1690,7 +1709,7 @@ function introUrl(e) {
   if (origFamOf(e) === 'gallery') return ''; // 本機資料夾：沒有網站上的介紹頁
   let u = '';
   if (/^https?:\/\//i.test(e.toc || '')) u = e.toc;
-  else { const p = tocFromUrl(e.fam, e.url); try { u = p ? new URL(e.url).origin + p : ''; } catch (err) { u = ''; } }
+  else { let p = tocFromUrl(e.fam === 'bzmh' ? 'twmanga' : e.fam, e.url); if (p && e.fam === 'bzmh') p = p.replace(/^\/comic\//, '/manga/'); try { u = p ? new URL(e.url).origin + p : ''; } catch (err) { u = ''; } }
   return /^https?:\/\//i.test(u) ? u : '';
 }
 function introLinks(g) {
@@ -2038,14 +2057,14 @@ async function shotPrepare(file) {
 }
 async function uploadShot(g, file) {
   const p = await shotPrepare(file);
-  const key = g.entries[0].key, t = Date.now();
+  const key = ckOf(g.entries[0]), t = Date.now();
   const r = await api({ type: 'shot_put', key, comic: g.title || '', chapter: '', page: 0, mime: p.mime, b64: b64FromBytes(p.bytes), th: p.th, t });
   return { item: { id: String(r.id || ''), k: key, m: p.mime, t, n: p.bytes.length, cm: g.title || '', ch: '', pg: 0, th: p.th }, info: { from: p.from, to: p.bytes.length, shrunk: p.bytes.length < p.from, resized: false } };
 }
 async function loadShots(g, box, head) {
   if (!connected()) return; // 沒連線：整區不顯示（上傳要連到你的試算表）
   let items = [];
-  try { items = (await api({ type: 'shot_index', keys: g.entries.map((e) => e.key) })).items; }
+  try { items = (await api({ type: 'shot_index', keys: ckeysOf(g) })).items; }
   catch (e) { if (openKey === g.key && box.isConnected) { head.hidden = false; box.hidden = false; box.textContent = '截圖載入失敗：' + e.message; } return; }
   if (!Array.isArray(items)) items = []; // 沒有截圖（或試算表的 Apps Script 還是舊版）：照樣顯示這一區，讓你可以上傳
   if (openKey !== g.key || !box.isConnected) return;
@@ -2480,7 +2499,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && co
  * 批量編輯：勾選多部作品，一次隱藏／取消隱藏、改狀態、改類別、刪除。 */
 let batchMode = false, batchMsg = null, batchBusy = false, hidDlBusy = false, hidMsg = '';
 const selSet = new Set();
-const hiddenEntryKeys = () => { const s = new Set(); groups.forEach((g) => { if (g.hidden) g.entries.forEach((e) => s.add(e.key)); }); return s; };
+const hiddenEntryKeys = () => { const s = new Set(); groups.forEach((g) => { if (g.hidden) g.entries.forEach((e) => s.add(ckOf(e))); }); return s; };
 function toggleSel(key) { if (selSet.has(key)) selSet.delete(key); else selSet.add(key); }
 function paintSel(el) {
   const on = selSet.has(el.dataset.key);
