@@ -176,19 +176,12 @@ ffmpeg -i in.MOV -map 0:v:0 -map 0:a:0? \
 
 ## 旅行行程頁：日程裡的活動名稱，點了跳到「同期活動慶典」的對應卡片（使用者指定要記住的做法）
 
-**範圍：目前只做在 `travel-itineraries/hiroshima-6-day-itinerary.html`。** 使用者明確說「只做廣島這個」，所以**沒有**加進 travel-plan-aston skill（曾經加過又撤回）；其他行程頁（淺草、江之島、台場、卡加利）目前也沒有「同期活動慶典」章節，沒有東西可連。要擴到 skill 或別的頁面，先問使用者。
+做法（資料欄位、渲染、CSS、為什麼這樣做、驗證步驟）已收進 travel-plan-aston skill，**單一住所在** `.claude/skills/travel-plan-aston/assets/conditional-features.md#events`，這裡不重複，改那裡。使用者指定把「同期活動慶典」章節做成 skill 的正式功能；**這次只寫文件，沒有在 `validate.js`／`probe.js` 加檢查**，要補檢查先問使用者。做法用 modern-web-guidance 的 `accessibility` 審查過。第一個實作是 `travel-itineraries/hiroshima-6-day-itinerary.html`。
 
-逐日行程裡出現的活動（例如「ひろしまクリスマスマーケット」），點它的**標題文字**要跳到「同期活動慶典」章節裡同一個活動的卡片，看日期、時間、費用與來源。做法用 modern-web-guidance 的 `accessibility` 審查過。
-
-1. **資料**（`<script id="trip-data">` 的 JSON）：活動那一列加 `"id":"xmas-market"`（英數與連字號，頁內唯一）；逐日行程裡對應的站點加 `"eventRef":"xmas-market"`（同一個值）。有 `eventRef` 的站點，標題不再走 `linkOrPlain`（外部連結），改成站內連結。
-2. **渲染**：```html
-   <a class="ev-ref" href="#ev-xmas-market">名稱<span class="visually-hidden">（跳到下方「同期活動慶典」的說明）</span></a>
-   <h3 id="ev-xmas-market" tabindex="-1">活動名稱</h3>   <!-- 在卡片裡：id 放標題，不放整張卡片 -->
-   ```
-3. **CSS**：`.ev-card h3[id]{scroll-margin-top:86px}`（停在固定導覽列下面，不被蓋住）；`.ev-card:has(:target){outline:3px solid var(--teal);outline-offset:3px;box-shadow:0 0 0 6px var(--teal-soft)}`（被指到的卡片醒目，用外框不用動畫，減少動態偏好也有效）；`.ev-ref::after{content:" ↓";content:" ↓" / ""}`（後一行把箭頭標成裝飾，螢幕閱讀器不唸）。**不要加 `:focus{outline:none}`**——會蓋掉高亮（第一次實作踩過）。
-4. **為什麼放在標題、不用 `title`**（accessibility 指南）：跳轉目標用卡片裡第一個有意義的元素加 `tabindex="-1"`，放在整張含連結的卡片上，點卡片內任何地方都會把循序焦點起點拉回整張卡片；連結名稱用「可見文字＋視覺隱藏提示」，只靠 `title` 觸控與鍵盤讀不到。
-5. **驗證**（Playwright，桌面與手機都要）：點連結後 `location.hash` 對、`:target` 是那個 `h3` 且有焦點、標題 `top` 約 86、卡片外框是 solid；按瀏覽器「上一頁」要回到原本在行程裡的位置；鍵盤 Tab 到連結按 Enter 也能跳；axe 0 項違規。
-6. **哪些站點要加**：站點「標題本身就是活動」的都加（廣島頁目前有聖誕市集、Dreamination 開幕夜、嚴島夜間特別拜觀，共 3 個）。活動只出現在標籤（`seasonal`）或說明文字裡、標題是別的地點的站點（例如 12/7 表參道商店街裡的「Back to the MEIJI」展、12/3 廣島站裡的 HIROSHIMA STATION CHRISTMAS）不加——標題連過去會讓人以為整個地點就是那個活動；要加先問使用者。
+使用者的偏好：
+1. 站點「標題本身就是活動」的都加（廣島頁目前有聖誕市集、Dreamination 開幕夜、嚴島夜間特別拜觀，共 3 個）。
+2. 活動只出現在標籤（`seasonal`）或說明文字裡、標題是別的地點的站點（例如 12/7 表參道商店街裡的「Back to the MEIJI」展、12/3 廣島站裡的 HIROSHIMA STATION CHRISTMAS）不加——標題連過去會讓人以為整個地點就是那個活動；要加先問使用者。
+3. 其他行程頁（淺草、江之島、台場、卡加利）目前沒有「同期活動慶典」章節，沒有東西可連；將來哪一頁新增了活動章節，再照 skill 做。
 
 ## Drive 資料夾重整：共用與備份資料夾的規則（血淚教訓）＋做法
 

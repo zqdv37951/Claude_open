@@ -92,6 +92,7 @@ const trip = {
   // 建置時驗不了的具體項目（見 [#unverified](#unverified)）。免責宣告是法律性質的、
   // 對每份頁面都成立；這一份是「這一趟具體有哪幾件事你得自己確認」。
   unverified: [ { category, item, why, how, where } ],
+  events: { lede, rows: [ { id, name, status, statusLabel, dates, time, place, cost, note, src, url } ], unconfirmed: [] },   // 條件式，見 conditional-features.md#events
 
   disclaimer: "本頁全部資訊（天氣、航班、酒店、餐廳、景點、門票、價格、營業時間、評分、活動等）均為 AI 基於公開資料整理的參考建議，可能不準確或已過時，不保證與實時情況一致；請務必在官方渠道 / 訂票訂房 / 地圖等 App 上核實後再做決定或前往。",
 
@@ -175,7 +176,8 @@ const trip = {
           leadDays: 0,                   // needsBooking 為 true 時必填
           bookingKind: "ticket",         // 可選："ticket" | "reserve" | "permit"
           bookingUrl: "https://…/tickets", // 可選：能真的下單的頁面，不是官網首頁
-          status: { label: "10/12 封路", kind: "season" }   // 可選，見 conditional-features.md#season-status
+          status: { label: "10/12 封路", kind: "season" },  // 可選，見 conditional-features.md#season-status
+          eventRef: "xmas-market"        // 可選：標題本身就是某個活動時，連到 trip.events.rows[].id，見 conditional-features.md#events
         }
       ],
       // 每日雙強度路線 + 天氣備案（條件式，見 conditional-features.md#dual-plans）
