@@ -173,3 +173,13 @@ ffmpeg -i in.MOV -map 0:v:0 -map 0:a:0? \
 2. `PATCH upload/drive/v3/files/<id>?uploadType=media`（`Content-Type: image/webp`）換內容，再 `PATCH files/<id>` 把副檔名改成 `.webp`。
 3. 覆蓋後比對 md5、mimeType、名稱，並用 `revisions.list` 確認有 2 個版本（Drive 舊版本約 30 天可還原，之後會被清掉）。
 4. 記錄原檔名、舊版 md5 與舊版修訂 ID，方便還原。
+
+## 旅行行程頁：日程裡的活動名稱，點了跳到「同期活動慶典」的對應卡片（使用者指定要記住的做法）
+
+用在 `travel-itineraries/*.html`（travel-plan-aston 產生的單檔行程頁）。逐日行程裡出現的活動（例如「ひろしまクリスマスマーケット」），點它的**標題文字**要跳到「同期活動慶典」章節裡同一個活動的卡片，看日期、時間、費用與來源。第一個實作是 `hiroshima-6-day-itinerary.html` 的聖誕市集，做法寫成可重複使用，要加別的活動照下面做。
+
+1. **資料**（`<script id="trip-data">` 的 JSON）：活動那一列加 `"id":"xmas-market"`（英數與連字號，頁內唯一）；逐日行程裡對應的站點加 `"eventRef":"xmas-market"`（同一個值）。有 `eventRef` 的站點，標題不再走 `linkOrPlain`（外部連結），改成站內連結。
+2. **渲染**：站點標題輸出 `<a class="ev-ref" href="#ev-<eventRef>" title="跳到「同期活動慶典」的說明">名稱</a>`；活動卡片 `<article class="ev-card …" id="ev-<id>" tabindex="-1">`。
+3. **CSS**：`.ev-card{scroll-margin-top:70px}`（停在固定導覽列下面，不被蓋住）；`.ev-card:target{outline:3px solid var(--teal);outline-offset:3px;box-shadow:0 0 0 6px var(--teal-soft)}`（被指到的卡片醒目，用外框不用動畫，減少動態偏好也有效）；`.ev-ref` 用青綠點線底線加 ↓ 提示是可點的。**不要加 `.ev-card:focus{outline:none}`**——它會蓋掉 `:target` 的外框，點了之後高亮就不見（第一次實作踩過）。
+4. **驗證**（Playwright，桌面與手機都要）：點連結後 `location.hash` 對、卡片 `getBoundingClientRect().top` 約 70（在導覽列下方）、`:target` 是那張卡、外框是 solid；按瀏覽器「上一頁」要回到原本在行程裡的位置；鍵盤 Tab 到連結按 Enter 也能跳；axe 0 項違規。
+5. 只做使用者點名的活動；其他活動（Dreamination、夜間特別拜觀…）也想要這個連結時，先問使用者再加。
