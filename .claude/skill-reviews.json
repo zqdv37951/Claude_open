@@ -56,13 +56,13 @@
       "guardrails": [
         "check-links 會連到頁面上的任何網址；只對自己產生的頁面使用。"
       ],
-      "digest": "ee527ec64d378a4b2964c48adb8b51f9e7fc809a8bd7d79053d34ae7e90aa39d",
+      "digest": "836db02abca3385005a3881905b987d2826b9c270a8cef8d61d4480c650b3b66",
       "verdict": "APPROVE",
       "mark": "ok",
       "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
-      "reviewedAt": "2026-12-02",
+      "reviewedAt": "2026-11-25",
       "reviewer": "Claude（人工原始碼審查）",
-      "summary": "新增 trip.events／slot.eventRef 條件式功能（conditional-features.md#events）、validate.js 的 eventRef 完整性與渲染檢查、probe.js 7 條合成陽性；只有字串與正規表示式判斷，無網路、子程序、環境變數、eval 或寫檔；check-refs 十一項通過、probe 對 Calgary 母本 104/104 會叫。"
+      "summary": "重新審查（map.js 大陸輪廓判斷）：只新增純函式、測試與文件；沒有網路、子程序、環境變數或動態執行；其餘內容與前次審查相同"
     },
     {
       "id": "file:.claude/settings.json",
@@ -92,13 +92,13 @@
         "沒有隱藏指示、沒有要求外傳資料、沒有放寬安全邊界。"
       ],
       "guardrails": [],
-      "digest": "ed04744a0a495ec41f0e90c3e7b6938c87c2ad4acd048a3cc39d3591690de754",
+      "digest": "42c1c28de5e0834c59e6b0f276c5e08b0853aee7518555ddcd0b92580a918e24",
       "verdict": "APPROVE",
       "mark": "ok",
       "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
       "reviewedAt": "2026-12-02",
       "reviewer": "Claude（人工原始碼審查）",
-      "summary": "使用者自己的專案指示；本次新增 eventRef 一節（指向 skill 單一住所），並含 main 上他人新增的 Drive 重整、服務帳號與 Gemini 用法段落（只寫用法，不含金鑰本身）；未發現要求外洩資料或繞過規則的內容。"
+      "summary": "使用者自己的專案指示；本次把『行程頁活動連結』一節改回完整記錄做法並註明只做廣島、未加進 skill；其餘段落（Drive 重整、服務帳號與 Gemini 用法等）沒變，只寫用法不含金鑰；未發現要求外洩資料或繞過規則的內容。"
     },
     {
       "id": "file:.claude/check-skill-reviews.mjs",

@@ -51,7 +51,6 @@
 | 單日往返、不涉航班住宿的行程怎麼組資料？ | `assets/conditional-features.md#transit` |
 | 什麼時候該做雙方案 A/B 與每日雙強度路線？ | `assets/conditional-features.md#dual-plans` |
 | 季節性目的地的「收季」標籤怎麼標？ | `assets/conditional-features.md#season-status` |
-| 行程裡的活動名稱怎麼連到「同期活動慶典」的卡片？ | `assets/conditional-features.md#events` |
 
 ### 視覺與調研
 
