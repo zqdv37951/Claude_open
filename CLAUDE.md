@@ -60,6 +60,21 @@ push 到 `main` 後會自動重新部署。
 - 回覆裡要說明這是 `.txt` 版、內容與原檔相同，以及怎麼用（例如油猴腳本：全選複製貼進 Tampermonkey）。
 - 使用者要的是「網址」時，仍照上面「GitHub Pages 已啟用」的規則給網址。
 
+## 兩個 Google 帳號的命名：主帳號、2T 帳號（使用者指定）
+
+使用者有兩組環境變數，各對應一個帳號。之後一律用下面的名稱稱呼，使用者說「主帳號」或「2T 帳號」就照這張表選變數：
+
+| 名稱 | 環境變數 | 備註 |
+|---|---|---|
+| **主帳號** | `GOOGLE_SERVICE_ACCOUNT`、`GOOGLE_API`、`GEMINI_API_KEY` | 服務帳號是 `calendar-bot@gen-lang-client-0497102458.iam.gserviceaccount.com`（專案編號 995496445242）。`GOOGLE_API` 的授權帳號還沒確認過。 |
+| **2T 帳號** | `GOOGLE_SERVICE_ACCOUNT_2T`、`GOOGLE_API_2T`、`GEMINI_API_KEY_2T` | 服務帳號是 `app-api@gen-lang-client-0066009262.iam.gserviceaccount.com`；`GOOGLE_API_2T` 的 OAuth 專案編號是 489335492984；refresh token 已授權過 Drive、Sheets、Calendar、Gmail、cloud-platform 範圍（token 不放這裡）。 |
+
+- 三種變數的用途：`GOOGLE_SERVICE_ACCOUNT*` 是服務帳號（機器人身分，只看得到別人共用給它的東西）；`GOOGLE_API*` 是 OAuth 用戶端（`installed` 型，要使用者登入同意、換成 refresh token 後才能用，以使用者本人身分存取）；`GEMINI_API_KEY*` 只能連 Gemini。
+- 使用者說「我的 Drive」「我的 Gmail」這類自己的東西：用對應帳號的 `GOOGLE_API*` 加 refresh token；服務帳號只用在別人共用給它的檔案。
+- **使用者沒說是哪個帳號、而兩個帳號都可能時，先問，不要自己選。**
+- **變數可能不存在**：2026-12-03 之後的 session 查不到任何 Google 相關環境變數（可能是環境設定被改過）。用之前先 `env | cut -d= -f1` 確認名稱；找不到就問使用者，不要猜。
+- 只記名稱與對應，**金鑰、refresh token 不放進 repo**（這個 repo 開了 GitHub Pages，內容是公開的）。
+
 ## Google 服務帳號（GOOGLE_SERVICE_ACCOUNT）使用方法
 
 環境變數 `GOOGLE_SERVICE_ACCOUNT` 已設定，可以直接用。**金鑰本身不要寫進任何檔案或印出來**，只用下面的方法讀取。
