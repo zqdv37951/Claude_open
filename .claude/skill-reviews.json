@@ -56,13 +56,13 @@
       "guardrails": [
         "check-links 會連到頁面上的任何網址；只對自己產生的頁面使用。"
       ],
-      "digest": "836db02abca3385005a3881905b987d2826b9c270a8cef8d61d4480c650b3b66",
+      "digest": "6b916db448feeb54f9fde3d61f3d38c30b12998b16b954f98ca12b5d81bd0aec",
       "verdict": "APPROVE",
       "mark": "ok",
       "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
-      "reviewedAt": "2026-11-25",
+      "reviewedAt": "2026-12-02",
       "reviewer": "Claude（人工原始碼審查）",
-      "summary": "重新審查（map.js 大陸輪廓判斷）：只新增純函式、測試與文件；沒有網路、子程序、環境變數或動態執行；其餘內容與前次審查相同"
+      "summary": "新增 conditional-features.md#events（同期活動慶典 trip.events 與 eventRef 行程連結）、validate.js 的 eventRef 完整性與渲染檢查、probe.js 7 條合成陽性；只有字串與正規表示式判斷，無網路、子程序、環境變數、eval 或寫檔；check-refs 十一項通過、引擎單元測試 17／24／16 全過、probe 對 Calgary 母本 104/104 會叫。"
     },
     {
       "id": "file:.claude/settings.json",
@@ -92,13 +92,13 @@
         "沒有隱藏指示、沒有要求外傳資料、沒有放寬安全邊界。"
       ],
       "guardrails": [],
-      "digest": "1a14618aae4b465adb3cd83ac368fecc6e6ae92049fef7fe6ca0f9e0f16abb71",
+      "digest": "0f7e36cf6cc64a5c2e4d5117e219a874ff5e81981d8a2164ffc74563bdcad9bb",
       "verdict": "APPROVE",
       "mark": "ok",
       "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
-      "reviewedAt": "2026-11-23",
+      "reviewedAt": "2026-12-02",
       "reviewer": "Claude（人工原始碼審查）",
-      "summary": "使用者自己寫的專案指示，沒有隱藏指示或外傳要求"
+      "summary": "使用者自己的專案指示；本次把『行程頁活動連結』一節註明 validate.js／probe.js 已補檢查；其餘段落沒變，只寫用法不含金鑰；未發現要求外洩資料或繞過規則的內容。"
     },
     {
       "id": "file:.claude/check-skill-reviews.mjs",
