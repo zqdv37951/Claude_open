@@ -167,6 +167,9 @@ select.btn { padding-right: 6px; }
 .row .rk { margin-right: 6px; }
 .btn.bdel { color: var(--danger); }
 .btn.bdel.armed { background: var(--danger); color: var(--accent-ink); }
+.dlrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.dlrow input[type=number] { width: 64px; height: 34px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 0 8px; }
+.dlrow label { display: inline-flex; align-items: center; gap: 4px; }
 .batching main { padding-bottom: 170px; }
 .batchbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -12px rgba(0,0,0,.5); padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .batchbar .bn { font-weight: 650; margin-right: 4px; }
@@ -1041,6 +1044,29 @@ async function checkLatest(g) {
   if (r.synced === false) return { text: '△ 查到了（' + text + '），但油猴腳本沒有設定同步，圖書館拿不到（請在腳本的設定面板填入同樣的 Apps Script 網址與密鑰）', warn: true };
   return { text: '✓ ' + text, n: r.n, total: r.total };
 }
+/* ── 下載離線（CBZ）──
+ * 圖書館自己連不到各漫畫網站，所以請油猴腳本（v3.52.0 以上）在該網站開一個背景分頁，由那個分頁從「讀到的下一話」（或含這一話）往後下載 N 話，
+ * 每話存成一個 .cbz 到瀏覽器的下載資料夾，做完自動關閉分頁。支援 twmanga／bzmh、肉漫屋、看漫畫、NicoManga（一話一個 CBZ）和 nhentai、紳士漫畫（一本就是一部：整本一個 CBZ，沒有話數可選）。 */
+const OFFLINE_FAMS = ['twmanga', 'bzmh', 'rouman', 'manhuagui', 'nicomanga', 'nhentai', 'wnacg'], OFFLINE_SINGLE = ['nhentai', 'wnacg'], OFFLINE_MAX = 200;
+const offlineOk = (e) => hasLink(e) && OFFLINE_FAMS.includes(origFamOf(e));
+async function startOfflineDl(e, n, includeCur) {
+  if (!bridgeOn()) throw new Error('需要油猴腳本 v3.52.0 以上：圖書館自己連不到漫畫網站，要請腳本去下載。請更新腳本，並確認它在這個網頁有啟用（Tampermonkey 的啟用開關）');
+  const r = await new Promise((resolve) => {
+    let timer = 0;
+    const on = () => {
+      let st = null;
+      try { st = JSON.parse(document.documentElement.getAttribute('data-tmr-off-state') || 'null'); } catch (err) { st = null; }
+      if (st) done(st);
+    };
+    const done = (x) => { clearTimeout(timer); document.removeEventListener('tmr-off-state', on); resolve(x); };
+    timer = setTimeout(() => done({ s: 'error', reason: '油猴腳本沒有回應（下載離線需要 v3.52.0 以上，請更新腳本）' }), 4000);
+    document.addEventListener('tmr-off-state', on);
+    document.documentElement.removeAttribute('data-tmr-off-state');
+    document.documentElement.setAttribute('data-tmr-off', JSON.stringify({ url: e.url, count: n, next: !includeCur }));
+    document.dispatchEvent(new Event('tmr-offline-start'));
+  });
+  if (r.s !== 'opened') throw new Error(r.reason || '原因不明');
+}
 /* ── 更新封面 ──
  * 有油猴腳本：請它到網站重新抓這部的封面（腳本抓得到跨網域的圖；和書架封面視窗的「用預設抓取」一樣，會蓋掉自訂的），
  * 存到 Drive 之後圖書館再從雲端取回。沒有腳本：圖書館自己抓不到網站的圖，只能強制重新從雲端載入（可能是別的裝置新抓的）。 */
@@ -1911,6 +1937,26 @@ function openDrawer(key, focusSel, keepEdit) {
       const a2 = document.createElement('a'); a2.className = 'btn'; a2.href = e.fUrl; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; a2.textContent = '最遠：' + e.fChapter; acts.append(a2);
     }
     s.append(acts);
+    if (offlineOk(e)) { // 下載離線：輸入要下載幾話
+      const single = OFFLINE_SINGLE.includes(origFamOf(e));
+      const dr = document.createElement('div'); dr.className = 'dlrow'; dr.setAttribute('data-dlrow', e.key);
+      const di = document.createElement('input'); di.type = 'number'; di.min = '1'; di.max = String(OFFLINE_MAX); di.value = single ? '1' : '5'; di.setAttribute('aria-label', '要下載幾話'); di.setAttribute('data-dln', e.key);
+      const dl = document.createElement('label'); const dc = document.createElement('input'); dc.type = 'checkbox'; dc.setAttribute('data-dlcur', e.key); dl.append(dc, '含讀到的這一話');
+      const db = document.createElement('button'); db.type = 'button'; db.className = 'btn'; db.setAttribute('data-dlgo', e.key); db.textContent = single ? '⬇ 下載整本（CBZ）' : '⬇ 下載離線（CBZ）'; db.title = single ? '請油猴腳本在背景分頁下載，整本存成一個 .cbz 到下載資料夾' : '請油猴腳本在背景分頁下載，每話存成一個 .cbz 到下載資料夾';
+      const dm = document.createElement('div'); dm.className = 'covmsg'; dm.setAttribute('role', 'status'); dm.setAttribute('data-dlmsg', e.key);
+      db.addEventListener('click', async () => {
+        const n = single ? 1 : Math.floor(Number(di.value));
+        if (!(n >= 1 && n <= OFFLINE_MAX)) { dm.className = 'covmsg err'; dm.textContent = '請輸入 1～' + OFFLINE_MAX + ' 之間的話數'; di.focus(); return; }
+        db.disabled = true; dm.className = 'covmsg'; dm.textContent = '請油猴腳本開背景分頁…';
+        try { await startOfflineDl(e, n, single || dc.checked); dm.className = 'covmsg ok'; dm.textContent = single ? '✓ 已請油猴腳本在背景分頁下載這一本，存成一個 .cbz，完成後分頁會自動關閉。' : '✓ 已請油猴腳本在背景分頁下載 ' + n + ' 話（從' + (dc.checked ? '讀到的這一話' : '下一話') + '開始），每話存成 .cbz，完成後分頁會自動關閉。瀏覽器若問是否允許下載多個檔案，請選允許。'; }
+        catch (err) { dm.className = 'covmsg err'; dm.textContent = '✗ ' + (err && err.message ? err.message : err); }
+        db.disabled = false;
+      });
+      di.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); db.click(); } });
+      if (single) dr.append(document.createTextNode('下載離線：一本就是一部，整本存成一個 CBZ'), db);
+      else dr.append(document.createTextNode('下載離線：往後'), di, document.createTextNode('話'), dl, db);
+      s.append(dr, dm);
+    }
     const bl = (bmByEntry.get(e.key) || []).slice().sort((a, b2) => (a.chapter < b2.chapter ? -1 : a.chapter > b2.chapter ? 1 : 0) || (a.page - b2.page));
     bl.forEach((b2) => s.append(bmRowEl(b2, editMode ? (bk) => doEdit(() => pushPatch({ [bk.k]: { g: '', t: Date.now() } }), '已移除書籤', '#editBtn') : null)));
     if (editMode && g.entries.length > 1) {
