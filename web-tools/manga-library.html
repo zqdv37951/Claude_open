@@ -943,7 +943,8 @@ function buildGroups(d) {
     const gk = (ov[e.key] && ov[e.key].g) || (al && al.g) || (nk ? 'n:' + nk : 'k:' + e.key);
     let g = gs.get(gk);
     if (!g) { g = { key: gk, entries: [], t: 0 }; gs.set(gk, g); }
-    try { const u = JSON.parse((ov['up:' + ckOf(e)] || {}).g || 'null'); if (u && (u.n || u.c)) e.upd = { n: Number(u.n) || 0, c: Number(u.c) || 0, t: Number((ov['up:' + ckOf(e)] || {}).t) || 0 }; } catch (err) { /* 壞掉的更新資訊：略過 */ }
+    const upv = (e.ck && ov['up:' + e.key]) || ov['up:' + ckOf(e)] || {}; // bzmh 的紀錄優先用 bzmh 自己的最新話數（up:bzmh:…），還沒有才借 twmanga 共用的那份
+    try { const u = JSON.parse(upv.g || 'null'); if (u && (u.n || u.c)) e.upd = { n: Number(u.n) || 0, c: Number(u.c) || 0, t: Number(upv.t) || 0 }; } catch (err) { /* 壞掉的更新資訊：略過 */ }
     g.entries.push(e);
     g.t = Math.max(g.t, e.t);
   });
@@ -1509,6 +1510,7 @@ async function deleteEntries(g, entries, whole) {
   entries.forEach((e) => {
     ['', 'x:', 'note:', 'cat:'].forEach((pf) => { if (have(pf + e.key)) patch[pf + e.key] = ''; });
     const uk = 'up:' + ckOf(e); if (!usedElse(ckOf(e)) && have(uk)) patch[uk] = '';
+    if (e.ck && have('up:' + e.key)) patch['up:' + e.key] = ''; // bzmh 自己的最新話數跟著這筆紀錄一起清
   });
   if (whole) ['tag:', 'note:', 'hide:'].forEach((pf) => { if (have(pf + g.key)) patch[pf + g.key] = ''; });
   await saveGroups(patch); // 沒有要清的也照送：順便拿回最新的整份資料
