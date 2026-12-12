@@ -1050,7 +1050,14 @@ async function checkLatest(g) {
  * 每話存成一個 .cbz 到瀏覽器的下載資料夾，做完自動關閉分頁。支援 twmanga／bzmh、肉漫屋、看漫畫、NicoManga（一話一個 CBZ）和 nhentai、紳士漫畫（一本就是一部：整本一個 CBZ，沒有話數可選）。 */
 const OFFLINE_FAMS = ['twmanga', 'bzmh', 'rouman', 'manhuagui', 'nicomanga', 'nhentai', 'wnacg'], OFFLINE_SINGLE = ['nhentai', 'wnacg'], OFFLINE_MAX = 200;
 const offlineOk = (e) => hasLink(e) && OFFLINE_FAMS.includes(origFamOf(e));
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 async function startOfflineDl(e, n, includeCur) {
+  if (isIOS()) { // iOS 會凍結背景分頁：不請腳本開背景分頁，改成直接在前景開那一話的分頁（網址帶 #tmr-dl=…），由那個分頁的腳本開始下載。要在點擊的當下同步開，否則會被瀏覽器當成彈出視窗擋掉
+    let u; try { u = new URL(e.url); } catch (err) { throw new Error('這筆紀錄的網址不對'); }
+    const w = window.open(u.origin + u.pathname + u.search + '#tmr-dl=' + n + (includeCur ? '' : ',next'), '_blank');
+    if (!w) throw new Error('瀏覽器擋掉了新分頁：請允許這個網站開新分頁，再按一次');
+    return { foreground: true };
+  }
   if (!bridgeOn()) throw new Error('需要油猴腳本 v3.52.0 以上：圖書館自己連不到漫畫網站，要請腳本去下載。請更新腳本，並確認它在這個網頁有啟用（Tampermonkey 的啟用開關）');
   const r = await new Promise((resolve) => {
     let timer = 0;
@@ -1067,6 +1074,7 @@ async function startOfflineDl(e, n, includeCur) {
     document.dispatchEvent(new Event('tmr-offline-start'));
   });
   if (r.s !== 'opened') throw new Error(r.reason || '原因不明');
+  return { foreground: false };
 }
 /* ── 更新封面 ──
  * 有油猴腳本：請它到網站重新抓這部的封面（腳本抓得到跨網域的圖；和書架封面視窗的「用預設抓取」一樣，會蓋掉自訂的），
@@ -1950,7 +1958,7 @@ function openDrawer(key, focusSel, keepEdit) {
         const n = single ? 1 : Math.floor(Number(di.value));
         if (!(n >= 1 && n <= OFFLINE_MAX)) { dm.className = 'covmsg err'; dm.textContent = '請輸入 1～' + OFFLINE_MAX + ' 之間的話數'; di.focus(); return; }
         db.disabled = true; dm.className = 'covmsg'; dm.textContent = '請油猴腳本開背景分頁…';
-        try { await startOfflineDl(e, n, single || dc.checked); dm.className = 'covmsg ok'; dm.textContent = single ? '✓ 已請油猴腳本在背景分頁下載這一本，存成一個 .cbz，完成後分頁會自動關閉。' : '✓ 已請油猴腳本在背景分頁下載 ' + n + ' 話（從' + (dc.checked ? '讀到的這一話' : '下一話') + '開始），每話存成 .cbz，完成後分頁會自動關閉。瀏覽器若問是否允許下載多個檔案，請選允許。'; }
+        try { const sr = await startOfflineDl(e, n, single || dc.checked); dm.className = 'covmsg ok'; dm.textContent = sr && sr.foreground ? '✓ 已開新分頁開始下載（' + (single ? '整本' : n + ' 話，從' + (dc.checked ? '讀到的這一話' : '下一話') + '開始') + '）。請停在那個分頁，不要切去別的 App 或鎖定螢幕，下載完會自動關閉；Safari 問是否允許下載時請選允許。' : single ? '✓ 已請油猴腳本在背景分頁下載這一本，存成一個 .cbz，完成後分頁會自動關閉。' : '✓ 已請油猴腳本在背景分頁下載 ' + n + ' 話（從' + (dc.checked ? '讀到的這一話' : '下一話') + '開始），每話存成 .cbz，完成後分頁會自動關閉。瀏覽器若問是否允許下載多個檔案，請選允許。'; }
         catch (err) { dm.className = 'covmsg err'; dm.textContent = '✗ ' + (err && err.message ? err.message : err); }
         db.disabled = false;
       });
