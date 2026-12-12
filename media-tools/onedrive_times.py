@@ -85,7 +85,14 @@ def graph_get(url, token):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if isinstance(e, urllib.error.HTTPError):
+                pass
+            elif attempt < 4:  # 暫時性的網路錯誤:等一下重試
+                time.sleep(2 ** attempt)
+                continue
+            else:
+                sys.exit(f"網路錯誤,重試多次仍失敗:{e}")
             if e.code in (429, 503) and attempt < 4:
                 time.sleep(int(e.headers.get("Retry-After", 2 ** attempt)))
                 continue
