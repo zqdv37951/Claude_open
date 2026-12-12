@@ -41,7 +41,7 @@ MEDIA = VIDEO | PHOTO
 
 # 會被當成「壓縮後綴」的字樣。可以用 --strip-regex 換成自己的。
 DEFAULT_STRIP = (
-    r"[ _.\-]*(compressed|compress|comp|small|min|lite|h264|h265|hevc|x264|x265|av1|"
+    r"[ _.\-]*(compressed|compress|comp|small|min|lite|h264|h265|hevc|x264|x265|av1|crf\d+|"
     r"壓縮後|壓縮|压缩|\d{3,4}p)$"
 )
 

@@ -65,6 +65,8 @@ def main():
     ap.add_argument("csv", type=Path, help="onedrive_times.py --csv 產生的清單")
     ap.add_argument("--apply", action="store_true", help="真的寫入(預設只預覽)")
     ap.add_argument("--limit", type=int, default=0, help="最多處理幾組(第一次建議先用 1)")
+    ap.add_argument("--manifest", type=Path, action="append", default=[],
+                    help="壓縮對照表 CSV(需有「原檔名」「新檔名」兩欄);可重複使用。對照表優先於檔名規則")
     ap.add_argument("--only", default="", help="只處理路徑含此字串的壓縮檔")
     ap.add_argument("--no-created", action="store_true", help="只改修改時間,不改建立時間")
     ap.add_argument("--backup", type=Path, default=Path("onedrive_times_backup.csv"), help="寫入前的舊時間備份")
@@ -81,12 +83,24 @@ def main():
     for p in paths:
         groups[(str(Path(p).parent), st.pair_key(Path(p), strip_re))].append(p)
     comp = [p for p in paths if st.make_key(Path(p), strip_re) != Path(p).stem.lower().strip()]
+    # 對照表:新檔名 -> 原檔名(只在「同一個資料夾」內比對檔名)
+    manmap = {}
+    for mf in a.manifest:
+        for row in csv.DictReader(open(mf, encoding="utf-8-sig")):
+            if row.get("新檔名") and row.get("原檔名"):
+                manmap[row["新檔名"].strip().lower()] = row["原檔名"].strip().lower()
+    bypath = {(str(Path(p).parent), Path(p).name.lower()): p for p in paths}
+    for p in paths:
+        if Path(p).name.lower() in manmap and p not in comp:
+            comp.append(p)
     if a.only:
         comp = [p for p in comp if a.only in p]
 
     plan, skipped, same = [], [], 0
     for c in comp:
-        cands = [o for o in groups[(str(Path(c).parent), st.pair_key(Path(c), strip_re))] if o != c]
+        explicit = bypath.get((str(Path(c).parent), manmap.get(Path(c).name.lower(), "")))
+        cands = [explicit] if explicit else \
+            [o for o in groups[(str(Path(c).parent), st.pair_key(Path(c), strip_re))] if o != c]
         if len(cands) != 1:
             skipped.append((c, "找不到原檔" if not cands else f"有 {len(cands)} 個原檔"))
             continue
