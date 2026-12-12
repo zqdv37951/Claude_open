@@ -28,6 +28,7 @@ import csv
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -145,9 +146,18 @@ def main():
             body_c = oc or cf.get("createdDateTime")
             ok, info = patch_times(item_id, body_c, om, token)
             if ok:
-                chk = (get_item(c, token) or {}).get("fileSystemInfo", {})
-                ok = abs(ot.iso_ns(chk.get("lastModifiedDateTime")) - ot.iso_ns(om)) <= tol
-                info = "寫入後讀回的修改時間仍不一致(雲端可能忽略了這次修改)" if not ok else ""
+                chk = None
+                for _ in range(3):  # 讀回偶爾會暫時失敗,重試幾次
+                    chk = get_item(c, token)
+                    if chk:
+                        break
+                    time.sleep(2)
+                got = ot.iso_ns(((chk or {}).get("fileSystemInfo") or {}).get("lastModifiedDateTime"))
+                if got is None:
+                    ok, info = False, "寫入後無法讀回,請稍後用預覽模式再確認"
+                else:
+                    ok = abs(got - ot.iso_ns(om)) <= tol
+                    info = "" if ok else "寫入後讀回的修改時間仍不一致(雲端可能忽略了這次修改)"
             if ok:
                 done += 1
             else:
