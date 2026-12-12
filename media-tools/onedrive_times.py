@@ -108,6 +108,9 @@ def children_url(path):
 def walk(path, token, recursive, exclude, only_video):
     """逐一產出 (相對路徑, driveItem)。"""
     url = children_url(path)
+    walk.folders = getattr(walk, "folders", 0) + 1
+    if walk.folders % 25 == 0:
+        print(f"  …已掃描 {walk.folders} 個資料夾", file=sys.stderr, flush=True)
     while url:
         page = graph_get(url, token)
         for it in page.get("value", []):
