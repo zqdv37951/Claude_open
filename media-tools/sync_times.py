@@ -128,6 +128,11 @@ def make_key(path: Path, strip_re):
     return s
 
 
+def pair_key(path: Path, strip_re):
+    """配對用的鍵:在 make_key 之後再去掉結尾的底線、空白、句點、橫線(例如 CIMG2498_ 對 CIMG2498__h265)。"""
+    return make_key(path, strip_re).strip(" _.-") or make_key(path, strip_re)
+
+
 def list_media(root: Path):
     out = []
     for p in root.rglob("*"):
@@ -139,10 +144,10 @@ def list_media(root: Path):
 def pair_files(originals, compressed, o_root, c_root, strip_re):
     idx = defaultdict(list)
     for o in originals:
-        idx[make_key(o, strip_re)].append(o)
+        idx[pair_key(o, strip_re)].append(o)
     pairs, unpaired, ambiguous = [], [], []
     for c in compressed:
-        cands = [o for o in idx.get(make_key(c, strip_re), []) if o != c]
+        cands = [o for o in idx.get(pair_key(c, strip_re), []) if o != c]
         if len(cands) > 1:  # 同名很多個:優先選相對路徑相同的
             rel = c.relative_to(c_root).parent
             same = [o for o in cands if o.relative_to(o_root).parent == rel]

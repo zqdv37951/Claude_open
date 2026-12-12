@@ -179,7 +179,7 @@ def main():
         if not a.originals.is_dir():
             sys.exit(f"找不到本機資料夾:{a.originals}")
         for p in st.list_media(a.originals.resolve()):
-            originals.setdefault(st.make_key(p, strip_re), []).append(p)
+            originals.setdefault(st.pair_key(p, strip_re), []).append(p)
 
     rows, counts = [], {"一致": 0, "不一致": 0, "雲端時間缺漏": 0, "找不到原檔": 0, "多個原檔": 0}
     for rel, it in items:
@@ -189,7 +189,7 @@ def main():
         mod_ns = iso_ns(c_mod)
         flag, o_path, o_mod = "", "", ""
         if originals:
-            cands = originals.get(st.make_key(Path(rel), strip_re), [])
+            cands = originals.get(st.pair_key(Path(rel), strip_re), [])
             # 排除「自己」(同名同大小視為同一支,不是原檔)
             cands = [p for p in cands if not (p.name == Path(rel).name and p.stat().st_size == it.get("size"))]
             if not cands:

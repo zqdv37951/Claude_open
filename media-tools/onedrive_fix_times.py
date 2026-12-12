@@ -79,14 +79,14 @@ def main():
     paths = [r[0] for r in list(csv.reader(open(a.csv, encoding="utf-8-sig")))[1:] if r]
     groups = defaultdict(list)
     for p in paths:
-        groups[(str(Path(p).parent), st.make_key(Path(p), strip_re))].append(p)
+        groups[(str(Path(p).parent), st.pair_key(Path(p), strip_re))].append(p)
     comp = [p for p in paths if st.make_key(Path(p), strip_re) != Path(p).stem.lower().strip()]
     if a.only:
         comp = [p for p in comp if a.only in p]
 
     plan, skipped, same = [], [], 0
     for c in comp:
-        cands = [o for o in groups[(str(Path(c).parent), st.make_key(Path(c), strip_re))] if o != c]
+        cands = [o for o in groups[(str(Path(c).parent), st.pair_key(Path(c), strip_re))] if o != c]
         if len(cands) != 1:
             skipped.append((c, "找不到原檔" if not cands else f"有 {len(cands)} 個原檔"))
             continue
