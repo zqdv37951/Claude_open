@@ -109,7 +109,10 @@ def children(buf, start=0, end=None):
 def mac_time(secs):
     if not secs:
         return None  # 0 = 沒設定
-    return EPOCH_1904 + timedelta(seconds=secs)
+    try:
+        return EPOCH_1904 + timedelta(seconds=secs)
+    except OverflowError:
+        return None  # 損毀的時間值(超出可表示範圍)當作沒有
 
 
 def parse_meta(moov, a, b):
