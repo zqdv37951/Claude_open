@@ -57,9 +57,12 @@ def process(row, a, token, work):
         return item["id"], c0, m0, item["size"], "預覽:會寫入 " + local
     ext = Path(path).suffix
     bak = work / "photo_backup" / f"{item['id']}{ext}"
-    tmp = work / "photo_tmp" / f"{item['id']}{ext}"
     if not bak.exists():
         rc.download(item["id"], bak, item["size"], token)
+    # 副檔名可能和實際格式不符(例如 .jpg 實際是 PNG):用檔案開頭的位元組判斷,暫存檔用真實副檔名,exiftool 才肯寫;雲端檔名不變
+    head = bak.read_bytes()[:8]
+    real = ".png" if head.startswith(b"\x89PNG") else ".jpg" if head.startswith(b"\xff\xd8") else ext
+    tmp = work / "photo_tmp" / f"{item['id']}{real}"
     if exif_date(bak):
         return item["id"], c0, m0, item["size"], "略過:已有 EXIF 拍攝時間"
     tmp.write_bytes(bak.read_bytes())
