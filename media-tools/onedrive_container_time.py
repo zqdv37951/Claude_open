@@ -180,7 +180,7 @@ def open_cloud(path, token):
 
     try:
         urllib.request.build_opener(NoRedir).open(
-            urllib.request.Request(base, headers={"Authorization": "Bearer " + token, "Range": "bytes=0-0"}), timeout=60)
+            urllib.request.Request(base, headers={"Authorization": "Bearer " + ot.bearer(token), "Range": "bytes=0-0"}), timeout=60)
         return None, "沒有取得下載轉址"
     except urllib.error.HTTPError as e:
         loc = e.headers.get("Location")

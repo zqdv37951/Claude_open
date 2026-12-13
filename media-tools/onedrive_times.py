@@ -16,7 +16,9 @@
        Linux/macOS:  export GRAPH_TOKEN='...'
        PowerShell:   $env:GRAPH_TOKEN = '...'
   B) 環境變數 GRAPH_CLIENT_ID:自己在 Entra 註冊的應用程式(個人帳戶、
-     「允許公用用戶端流程」開啟、委派權限 Files.Read),執行時會顯示裝置代碼網址讓你登入。
+     「允許公用用戶端流程」開啟、委派權限 Files.Read 與 offline_access)。第一次執行會顯示裝置代碼,
+     登入後把可續期的 refresh token 存在 ~/.cache/onedrive_times/token.json(權限 600,可用
+     GRAPH_TOKEN_CACHE 改位置);之後執行與長時間執行中都會自動續期,不必再貼 token。
 
 用法:
   python onedrive_times.py "資料夾/路徑"                      # 只列出雲端時間
@@ -52,6 +54,49 @@ def http_json(url, data=None, headers=None, method=None):
         return json.loads(r.read().decode("utf-8"))
 
 
+LOGIN_BASE = os.environ.get("GRAPH_LOGIN_BASE", "https://login.microsoftonline.com/consumers/oauth2/v2.0")
+_AUTH = {}  # 用應用程式登入時的狀態:{"cid":..., "access":..., "refresh":..., "exp":...}
+
+
+def _cache_path():
+    return Path(os.environ.get("GRAPH_TOKEN_CACHE") or (Path.home() / ".cache" / "onedrive_times" / "token.json"))
+
+
+def _save_cache():
+    p = _cache_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({k: _AUTH[k] for k in ("access", "refresh", "exp")}), encoding="utf-8")
+    os.chmod(p, 0o600)  # 只有自己能讀
+
+
+def _store(resp):
+    _AUTH["access"] = resp["access_token"]
+    _AUTH["refresh"] = resp.get("refresh_token") or _AUTH.get("refresh")
+    _AUTH["exp"] = time.time() + int(resp.get("expires_in", 3600)) - 120
+    _save_cache()
+
+
+def _refresh():
+    form = {"grant_type": "refresh_token", "client_id": _AUTH["cid"], "refresh_token": _AUTH["refresh"]}
+    if os.environ.get("GRAPH_SCOPE"):  # 沒指定就沿用登入時授予的權限(不要把讀寫降成唯讀)
+        form["scope"] = os.environ["GRAPH_SCOPE"]
+    body = urllib.parse.urlencode(form).encode()
+    try:
+        _store(http_json(LOGIN_BASE + "/token", data=body))
+        return True
+    except urllib.error.HTTPError as e:
+        err = json.loads(e.read().decode("utf-8", "replace") or "{}")
+        print(f"續期失敗:{err.get('error')}(可能已被撤銷或超過期限,需要重新登入)", file=sys.stderr)
+        return False
+
+
+def bearer(fallback=None):
+    """目前可用的 access token。用應用程式登入時會在快過期前自動續期;否則回傳傳入的 token。"""
+    if _AUTH.get("cid") and _AUTH.get("refresh") and time.time() >= _AUTH.get("exp", 0):
+        _refresh()
+    return _AUTH.get("access") or fallback
+
+
 def get_token():
     tok = os.environ.get("GRAPH_TOKEN", "").strip()
     if tok:
@@ -59,18 +104,25 @@ def get_token():
     cid = os.environ.get("GRAPH_CLIENT_ID", "").strip()
     if not cid:
         sys.exit("沒有登入資訊:請設定環境變數 GRAPH_TOKEN,或 GRAPH_CLIENT_ID(說明見檔案開頭)。")
-    base = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
-    form = urllib.parse.urlencode({"client_id": cid, "scope": "Files.Read offline_access"}).encode()
-    dc = http_json(base + "/devicecode", data=form)
-    print(dc.get("message") or f"請開啟 {dc['verification_uri']} 輸入代碼 {dc['user_code']}", file=sys.stderr)
+    _AUTH["cid"] = cid
+    try:
+        _AUTH.update(json.loads(_cache_path().read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+    if _AUTH.get("refresh"):
+        if time.time() < _AUTH.get("exp", 0) or _refresh():
+            return _AUTH["access"]
+    scope = os.environ.get("GRAPH_SCOPE", "Files.Read offline_access")
+    dc = http_json(LOGIN_BASE + "/devicecode", data=urllib.parse.urlencode({"client_id": cid, "scope": scope}).encode())
+    print(dc.get("message") or f"請開啟 {dc['verification_uri']} 輸入代碼 {dc['user_code']}", flush=True)
     deadline = time.time() + int(dc.get("expires_in", 900))
     while time.time() < deadline:
         time.sleep(int(dc.get("interval", 5)))
-        body = urllib.parse.urlencode({
-            "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-            "client_id": cid, "device_code": dc["device_code"]}).encode()
+        body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                                       "client_id": cid, "device_code": dc["device_code"]}).encode()
         try:
-            return http_json(base + "/token", data=body)["access_token"]
+            _store(http_json(LOGIN_BASE + "/token", data=body))
+            return _AUTH["access"]
         except urllib.error.HTTPError as e:
             err = json.loads(e.read().decode("utf-8", "replace") or "{}").get("error")
             if err != "authorization_pending":
@@ -81,7 +133,7 @@ def get_token():
 # ---------------------------------------------------------------- Graph 讀取
 def graph_get(url, token):
     for attempt in range(5):
-        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + bearer(token)})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))

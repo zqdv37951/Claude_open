@@ -51,7 +51,7 @@ def get_item(path, token):
 def patch_times(item_id, created, modified, token):
     body = json.dumps({"fileSystemInfo": {"createdDateTime": created, "lastModifiedDateTime": modified}}).encode()
     req = urllib.request.Request(f"{ot.GRAPH}/me/drive/items/{item_id}", data=body, method="PATCH",
-                                 headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+                                 headers={"Authorization": "Bearer " + ot.bearer(token), "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return True, json.loads(r.read().decode("utf-8"))
