@@ -17,6 +17,7 @@
 
 用法:
   python onedrive_restore_container_time.py 比對結果.csv --workdir 資料夾 [--apply] [--limit N] [--only 字串]
+  平行:同一個 workdir 開多個程序,各給 --skip-done --shard k/n --log 不同檔名(例如 workdir/restore_log_apply_k.csv)。
 """
 from __future__ import annotations
 
@@ -131,6 +132,8 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--only", default="")
     ap.add_argument("--log", default="", help="結果紀錄 CSV(預設放在 workdir)")
+    ap.add_argument("--shard", default="", help="平行處理:k/n(例如 0/4),只處理第 k 份;各份互不重疊")
+    ap.add_argument("--skip-done", action="store_true", help="略過 workdir 內各份紀錄裡已「完成」的檔案")
     a = ap.parse_args()
 
     token = ot.get_token()
@@ -140,6 +143,14 @@ def main():
     rows = [r for r in csv.DictReader(open(a.csv, encoding="utf-8-sig")) if r.get("判定") == "壓縮檔缺漏"]
     if a.only:
         rows = [r for r in rows if a.only in r["壓縮檔"]]
+    if a.skip_done:
+        done = set()
+        for lp in work.glob("restore_log_apply*.csv"):
+            done |= {x["壓縮檔"] for x in csv.DictReader(open(lp, encoding="utf-8-sig")) if x["結果"] == "完成"}
+        rows = [r for r in rows if r["壓縮檔"] not in done]
+    if a.shard:
+        k, n_ = (int(x) for x in a.shard.split("/"))
+        rows = rows[k::n_]
     if a.limit:
         rows = rows[:a.limit]
     logp = Path(a.log) if a.log else work / ("restore_log_apply.csv" if a.apply else "restore_log_preview.csv")
