@@ -14,6 +14,8 @@
 預設只預覽(不下載、不上傳)。--apply 才會真的寫入。
 登入同 onedrive_times.py(需要 Files.ReadWrite)。清單 CSV 就是 onedrive_container_time.py --out 的輸出
 (欄位:壓縮檔、原檔、判定)。只處理判定為「壓縮檔缺漏」的列。
+可另加「指定內部時間」欄(ISO 格式,例如 2016-07-17T09:10:24+08:00):有填就直接用它,不讀原檔;
+此時「壓縮檔」欄放要修改的那支檔案(可以是原檔本身)。
 
 用法:
   python onedrive_restore_container_time.py 比對結果.csv --workdir 資料夾 [--apply] [--limit N] [--only 字串]
@@ -31,7 +33,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -168,8 +170,15 @@ def main():
             item = ff.get_item(path, token)
             if not item:
                 raise RuntimeError("找不到壓縮檔")
-            osrc, why = oc.open_cloud(opath, token)
-            o_info = oc.inspect(osrc) if osrc else None
+            ov = (r.get("指定內部時間") or "").strip()
+            if ov:  # 指定時間(例如沿用檔名日期):取代「讀原檔」,Apple 日期只在該檔本來就有時一併改
+                dt = datetime.fromisoformat(ov)
+                tsrc, _ = oc.open_cloud(path, token)
+                cur = oc.inspect(tsrc) if tsrc else None
+                o_info = {"mvhd": dt, "apple": dt.strftime("%Y-%m-%dT%H:%M:%S%z") if cur and cur.get("apple") else None}
+            else:
+                osrc, why = oc.open_cloud(opath, token)
+                o_info = oc.inspect(osrc) if osrc else None
             if not o_info or not o_info.get("mvhd"):
                 raise RuntimeError("原檔讀不到內部時間")
             size0 = item["size"]
