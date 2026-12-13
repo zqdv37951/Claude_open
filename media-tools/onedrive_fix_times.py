@@ -61,6 +61,31 @@ def patch_times(item_id, created, modified, token):
         return False, str(e)
 
 
+def find_pairs(paths, manifests, strip_re, only=""):
+    """回傳 [(壓縮檔路徑, [原檔路徑...])]。對照表(同資料夾內比對檔名)優先,其次靠檔名規則。"""
+    groups = defaultdict(list)
+    for p in paths:
+        groups[(str(Path(p).parent), st.pair_key(Path(p), strip_re))].append(p)
+    comp = [p for p in paths if st.make_key(Path(p), strip_re) != Path(p).stem.lower().strip()]
+    manmap = {}
+    for mf in manifests:
+        for row in csv.DictReader(open(mf, encoding="utf-8-sig")):
+            if row.get("新檔名") and row.get("原檔名"):
+                manmap[row["新檔名"].strip().lower()] = row["原檔名"].strip().lower()
+    bypath = {(str(Path(p).parent), Path(p).name.lower()): p for p in paths}
+    for p in paths:
+        if Path(p).name.lower() in manmap and p not in comp:
+            comp.append(p)
+    if only:
+        comp = [p for p in comp if only in p]
+    out = []
+    for c in comp:
+        explicit = bypath.get((str(Path(c).parent), manmap.get(Path(c).name.lower(), "")))
+        out.append((c, [explicit] if explicit else
+                    [o for o in groups[(str(Path(c).parent), st.pair_key(Path(c), strip_re))] if o != c]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="把 OneDrive 原檔的雲端時間寫到壓縮檔(只改雲端中繼資料)")
     ap.add_argument("csv", type=Path, help="onedrive_times.py --csv 產生的清單")
@@ -80,28 +105,11 @@ def main():
     tol = int(a.tolerance * 1e9)
 
     paths = [r[0] for r in list(csv.reader(open(a.csv, encoding="utf-8-sig")))[1:] if r]
-    groups = defaultdict(list)
-    for p in paths:
-        groups[(str(Path(p).parent), st.pair_key(Path(p), strip_re))].append(p)
-    comp = [p for p in paths if st.make_key(Path(p), strip_re) != Path(p).stem.lower().strip()]
-    # 對照表:新檔名 -> 原檔名(只在「同一個資料夾」內比對檔名)
-    manmap = {}
-    for mf in a.manifest:
-        for row in csv.DictReader(open(mf, encoding="utf-8-sig")):
-            if row.get("新檔名") and row.get("原檔名"):
-                manmap[row["新檔名"].strip().lower()] = row["原檔名"].strip().lower()
-    bypath = {(str(Path(p).parent), Path(p).name.lower()): p for p in paths}
-    for p in paths:
-        if Path(p).name.lower() in manmap and p not in comp:
-            comp.append(p)
-    if a.only:
-        comp = [p for p in comp if a.only in p]
+    pairs = find_pairs(paths, a.manifest, strip_re, a.only)
+    comp = [c for c, _ in pairs]
 
     plan, skipped, same = [], [], 0
-    for c in comp:
-        explicit = bypath.get((str(Path(c).parent), manmap.get(Path(c).name.lower(), "")))
-        cands = [explicit] if explicit else \
-            [o for o in groups[(str(Path(c).parent), st.pair_key(Path(c), strip_re))] if o != c]
+    for c, cands in pairs:
         if len(cands) != 1:
             skipped.append((c, "找不到原檔" if not cands else f"有 {len(cands)} 個原檔"))
             continue
