@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """唯讀列出 OneDrive 全部檔案,做成「總帳」CSV:路徑、大小、雲端建立/修改時間、雜湊值。
 
+拍攝時間(photo)是 OneDrive 從 EXIF 取出的 takenDateTime(UTC);沒有 EXIF 的照片是空的。
 雜湊值(sha1 / quickXor)讓檔案日後被複製、搬移、改名、重新上傳後,仍能認出是同一份內容。
 平行遍歷資料夾(每個資料夾一個工作)。--exclude 的子資料夾整個略過(私人資料夾請務必排除)。
 個人帳號是否回傳雜湊值要看實際結果;沒有的欄位會留空。登入同 onedrive_times.py(Files.Read 即可)。
@@ -22,8 +23,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import onedrive_times as ot  # noqa: E402
 
-SEL = "name,size,file,folder,createdDateTime,lastModifiedDateTime,fileSystemInfo,id"
-HEAD = ["路徑", "副檔名", "大小", "雲端建立時間", "雲端修改時間", "上傳時間", "sha1", "quickXor", "項目id"]
+SEL = "name,size,file,folder,photo,createdDateTime,lastModifiedDateTime,fileSystemInfo,id"
+HEAD = ["路徑", "副檔名", "大小", "雲端建立時間", "雲端修改時間", "上傳時間", "sha1", "quickXor", "項目id", "拍攝時間(photo)", "相機"]
 
 
 def main():
@@ -69,7 +70,9 @@ def main():
                     h = (it.get("file") or {}).get("hashes") or {}
                     fs = it.get("fileSystemInfo") or {}
                     rows.append([rel, ext, it.get("size", ""), fs.get("createdDateTime", ""), fs.get("lastModifiedDateTime", ""),
-                                 it.get("lastModifiedDateTime", ""), h.get("sha1Hash", ""), h.get("quickXorHash", ""), it.get("id", "")])
+                                 it.get("lastModifiedDateTime", ""), h.get("sha1Hash", ""), h.get("quickXorHash", ""), it.get("id", ""),
+                                 (it.get("photo") or {}).get("takenDateTime", ""),
+                                 " ".join(x for x in ((it.get("photo") or {}).get("cameraMake"), (it.get("photo") or {}).get("cameraModel")) if x)])
                 with lock:
                     w.writerows(rows)
                     count["files"] += len(rows)
