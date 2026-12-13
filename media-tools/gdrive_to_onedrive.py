@@ -118,6 +118,33 @@ def od_upload_new(remote, local, created, modified, token):
             off += len(data)
 
 
+def od_md5(remote, token):
+    """把 OneDrive 上的檔案下載回來算 md5。"""
+    class NoRedir(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    j = rc.retry(lambda: ff.get_item(remote, token))
+
+    def go():
+        try:
+            urllib.request.build_opener(NoRedir).open(urllib.request.Request(
+                f"{ot.GRAPH}/me/drive/items/{j['id']}/content", headers={"Authorization": "Bearer " + ot.bearer(token)}), timeout=60)
+            raise RuntimeError("沒有取得下載轉址")
+        except urllib.error.HTTPError as e:
+            loc = e.headers.get("Location")
+            if e.code not in (301, 302, 303, 307, 308) or not loc:
+                raise
+        h = hashlib.md5()
+        with urllib.request.urlopen(loc, timeout=180) as r:
+            while True:
+                b = r.read(1 << 20)
+                if not b:
+                    break
+                h.update(b)
+        return h.hexdigest()
+    return rc.retry(go)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gd-folder-id", required=True)
@@ -151,9 +178,10 @@ def main():
                 res = "略過:Google 原生文件,沒有原檔可下載"
             elif not a.apply:
                 res = "預覽:會複製"
-            elif rc.retry(lambda: ff.get_item(remote, token)):
-                res = "已存在(不覆寫)"
+            elif (ex_item := rc.retry(lambda: ff.get_item(remote, token))) and ex_item["size"] == int(f.get("size") or 0):
+                res = "已存在(大小相同,不覆寫)"
             else:
+                replace_id = ex_item["id"] if ex_item else None  # 已存在但大小不符(多半是中斷的上傳留下的空殼)→ 覆寫補齊
                 with tempfile.TemporaryDirectory() as td:
                     loc = Path(td) / "f"
                     req = urllib.request.Request(GAPI + f"files/{f['id']}?alt=media", headers={"Authorization": "Bearer " + gtok})
@@ -173,7 +201,10 @@ def main():
                         raise RuntimeError("下載內容 md5 與 Google 不符")
                     m = f["modifiedTime"][:19] + "Z"
                     c = capture_time(loc, m)
-                    od_upload_new(remote, loc, c, m, token)
+                    if replace_id:
+                        rc.upload(replace_id, loc, c, m, token)
+                    else:
+                        od_upload_new(remote, loc, c, m, token)
                     sha1 = hashlib.sha1(loc.read_bytes()).hexdigest().upper()
                     after = None
                     for _ in range(4):
@@ -185,9 +216,14 @@ def main():
                     if after["size"] != int(f.get("size") or 0):
                         raise RuntimeError("上傳後大小不符")
                     h1 = ((after.get("file") or {}).get("hashes") or {}).get("sha1Hash", "")
-                    if h1 and h1.upper() != sha1:
-                        raise RuntimeError("OneDrive sha1 不符")
-                    res = "完成(已核對 md5/sha1/大小)"
+                    if h1:
+                        if h1.upper() != sha1:
+                            raise RuntimeError("OneDrive sha1 不符")
+                        res = "完成(已核對 md5/sha1/大小)"
+                    else:  # OneDrive 沒有回 sha1:改成把副本下載回來比 md5,不能默默略過
+                        if od_md5(remote, token) != md5:
+                            raise RuntimeError("下載回來的 md5 不符")
+                        res = "完成(已核對 md5/大小,OneDrive 無 sha1,改用下載回來比對)"
         except Exception as e:  # noqa: BLE001
             res = "失敗:" + str(e)[:120]
         with lock:
