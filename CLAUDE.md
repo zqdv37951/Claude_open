@@ -36,7 +36,20 @@
 - **批次寫入前一律先預覽、使用者同意再套用**;寫入前把「改前的建立/修改時間」存成備份 CSV,寫完逐筆讀回核對,最後再重新列出雲端做一次獨立核對。
 - **限流(429)**:4 到 6 路平行、每路約 6 執行緒可行(約每秒 25 筆)。遵守 `Retry-After`,但不要把「可能等很久的重試」串在後面還有工作的流程裡;同時跑太多掃描會互相拖慢。
 - 沒有拍攝日資料的檔案(截圖、下載檔、4K Stogram 等)不要硬補;檔名日期與內部時間差太多的,列出來給使用者決定。
-- 工具(都在 `media-tools/`):`onedrive_scan_internal_times.py`(掃內部時間)、`onedrive_ledger.py`(總帳:時間、雜湊值、照片拍攝時間)、`onedrive_set_created.py`(批次改建立時間,快速模式用 id)、`onedrive_restore_container_time.py`(補內部時間,可指定時間)、`onedrive_dup_report.py`(重複檔案比較 HTML)。
+- 工具(都在 `media-tools/`):`onedrive_scan_internal_times.py`(掃內部時間)、`onedrive_ledger.py`(總帳:時間、雜湊值、照片拍攝時間)、`onedrive_set_created.py`(批次改建立時間,快速模式用 id)、`onedrive_restore_container_time.py`(補內部時間,可指定時間)、`onedrive_dup_report.py`(重複檔案比較 HTML)。`onedrive_write_exif.py`(把拍攝日寫進沒有 EXIF 的 JPEG/PNG,上傳時保留雲端時間)。
+
+## Google Drive 的經驗(已確認,動手前先看)
+
+- 工具(都在 `media-tools/`):`gdrive_scan.py`(唯讀掃描:路徑、大小、md5、sha1、是否自己擁有)、`gdrive_move.py`(依清單搬移,只改父資料夾;預設預覽,`--apply` 才搬,搬前備份原父資料夾、搬後逐筆讀回)、`gdrive_to_onedrive.py`(複製到 OneDrive,不刪來源)。授權用環境變數 `GOOGLE_API`(OAuth 用戶端 JSON)與 token 檔。
+- **先看「自己擁有」再動手**:`ownedByMe` 為 False 的是別人分享給你的,不占你的儲存額度,也多半搬不動、刪不了;清空間時只看自己擁有的與垃圾桶。`about.storageQuota` 的 `usageInDrive`、`usageInDriveTrash` 才是 Drive 本身的用量(帳號用量還含 Gmail、Google 相簿)。
+- **搬到目的地前先查同名**:Drive 允許同名資料夾並存,直接搬會變兩個同名;有同名就併進去(逐一確認子項目不撞名)。
+- **清空垃圾桶是非同步的**:送出後要輪詢到垃圾桶剩 0 筆再做別的事,否則剛丟進去的項目可能一起被清掉。清空前先把清單(id、名稱、大小、md5)存起來並放到雲端留底;清空是永久刪除。
+- 搬完或刪完用 `--apply` 前先預覽、使用者同意;用「丟垃圾桶」而不是永久刪除(清垃圾桶是另一步,要另外同意)。
+- 刪來源之前,先確認目的地的副本已用 md5 或下載回來比對過。
+- OneDrive 的雜湊值有時只回傳 quickXor、沒有 sha1:要驗證內容時改用「下載回來比 md5」,不能略過。
+- 上傳被中斷會留下 0 byte 的殘檔:重跑時要比大小,大小不同就覆蓋,不能當成「已存在」。
+- 副檔名和實際格式不符的檔案(例如 `.jpg` 實際是 PNG),exiftool 會拒絕寫入;不要硬改副檔名,列出來給使用者決定。
+- OneDrive 的 `photo.takenDateTime` 在寫入 EXIF 後會延遲才更新,不能用它當唯一的核對依據;用本機 exiftool 讀回,或晚點再查。
 
 ## 壓縮時要留下「原檔 ↔ 壓縮檔」對照表,避免日後找不到原檔
 
