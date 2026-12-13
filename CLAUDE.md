@@ -29,6 +29,15 @@
 - 轉檔、剪輯和重新上傳常常會洗掉拍攝日期,所以壓縮後一定要檢查。
 - 補回內部拍攝時間用 `media-tools/onedrive_restore_container_time.py`(只重新封裝、不重新編碼,上傳時保留雲端時間;可 `--shard` 平行)。
 
+## OneDrive 批次改時間的經驗(已確認,動手前先看)
+
+- **只送建立時間會讓修改時間被重設**:Graph `PATCH fileSystemInfo` 一定要連 `createdDateTime` 和 `lastModifiedDateTime` 一起送(修改時間送原本的值)。
+- **照片的 `photo.takenDateTime` 是「當地時間被當成 UTC」**,不能直接用。用它和檔案修改時間(真正的 UTC)的差:差正好整數小時(誤差 2 分鐘內)就是當地時區,拿來校正;沒有可比對的才假設 UTC+8,並在清單標明「時區未驗證」。影片的 `mvhd`、Apple `creationdate` 本身就是 UTC 或帶時區,不用校正。
+- **批次寫入前一律先預覽、使用者同意再套用**;寫入前把「改前的建立/修改時間」存成備份 CSV,寫完逐筆讀回核對,最後再重新列出雲端做一次獨立核對。
+- **限流(429)**:4 到 6 路平行、每路約 6 執行緒可行(約每秒 25 筆)。遵守 `Retry-After`,但不要把「可能等很久的重試」串在後面還有工作的流程裡;同時跑太多掃描會互相拖慢。
+- 沒有拍攝日資料的檔案(截圖、下載檔、4K Stogram 等)不要硬補;檔名日期與內部時間差太多的,列出來給使用者決定。
+- 工具(都在 `media-tools/`):`onedrive_scan_internal_times.py`(掃內部時間)、`onedrive_ledger.py`(總帳:時間、雜湊值、照片拍攝時間)、`onedrive_set_created.py`(批次改建立時間,快速模式用 id)、`onedrive_restore_container_time.py`(補內部時間,可指定時間)、`onedrive_dup_report.py`(重複檔案比較 HTML)。
+
 ## 壓縮時要留下「原檔 ↔ 壓縮檔」對照表,避免日後找不到原檔
 
 - 每次批次壓縮,同時輸出一份對照表 CSV(至少有 `原檔名`、`新檔名` 兩欄;建議再加原檔與新檔的路徑、大小、壓縮日期、原檔的修改/建立時間)。對照表和成品放在一起保管,不要只留在對話或終端機。
