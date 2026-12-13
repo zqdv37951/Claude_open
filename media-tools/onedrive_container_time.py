@@ -27,6 +27,7 @@ import csv
 import re
 import struct
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -208,6 +209,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--tolerance", type=float, default=2.0)
     ap.add_argument("--strip-regex", default=st.DEFAULT_STRIP)
+    ap.add_argument("--retry", type=Path, help="只重跑這份舊輸出 CSV 裡判定為「讀取失敗」或備註非空的壓縮檔")
     ap.add_argument("--out", type=Path, help="輸出 CSV")
     a = ap.parse_args()
 
@@ -216,17 +218,26 @@ def main():
     paths = [r[0] for r in list(csv.reader(open(a.csv, encoding="utf-8-sig")))[1:] if r]
     pairs = [(c, cs) for c, cs in ff.find_pairs(paths, a.manifest, strip_re, a.only)
              if Path(c).suffix.lower() in (".mp4", ".mov", ".m4v")]
+    if a.retry:
+        redo = {r[0] for r in list(csv.reader(open(a.retry, encoding="utf-8-sig")))[1:]
+                if r and (r[6].startswith("讀取失敗") or r[7] or (r[6] == "原檔缺漏" and r[3] == "-"))}
+        pairs = [(c, cs) for c, cs in pairs if c in redo]
     if a.limit:
         pairs = pairs[:a.limit]
     cache, rows, counts = {}, [], {}
 
     def get(path):
         if path not in cache:
-            src, why = open_cloud(path, token)
-            try:
-                cache[path] = (inspect(src), "") if src else (None, why)
-            except Exception as e:  # noqa: BLE001
-                cache[path] = (None, f"讀取失敗:{e}")
+            for attempt in range(3):  # 暫時性失敗(限流、連線被重設)等一下再試
+                src, why = open_cloud(path, token)
+                try:
+                    res = (inspect(src), "") if src else (None, why)
+                except Exception as e:  # noqa: BLE001
+                    res = (None, f"讀取失敗:{e}")
+                if res[1] == "" or attempt == 2:
+                    break
+                time.sleep(5 * (attempt + 1))
+            cache[path] = res
         return cache[path]
 
     for n, (c, cands) in enumerate(pairs, 1):
@@ -234,9 +245,13 @@ def main():
             res, ci, oi, why = "略過(" + ("找不到原檔" if not cands else "多個原檔") + ")", None, None, ""
         else:
             (ci, w1), (oi, w2) = get(c), get(cands[0])
-            res, why = compare(ci, oi, a.tolerance), (w1 or w2)
-            if ci is None and not why:
-                why = "讀不到 moov(可能不是 MP4/MOV 容器)"
+            why = w1 or w2
+            if why:
+                res = "讀取失敗(請重跑)"
+            else:
+                res = compare(ci, oi, a.tolerance)
+                if ci is None or oi is None:
+                    res, why = "讀取失敗(請重跑)", "讀不到 moov(可能不是 MP4/MOV 容器)"
         counts[res] = counts.get(res, 0) + 1
         rows.append([c, cands[0] if len(cands) == 1 else "", fmt(ci and ci.get("mvhd")), fmt(oi and oi.get("mvhd")),
                      (ci or {}).get("apple") or "", (oi or {}).get("apple") or "", res, why])
