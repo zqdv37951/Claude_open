@@ -57,7 +57,16 @@ def meta(path):
     if abs(rot) % 180 == 90:
         w, h = h, w
     ft = {k.lower(): val for k, val in j["format"].get("tags", {}).items()}
-    return {"codec": v["codec_name"], "w": w, "h": h, "dur": float(j["format"].get("duration") or 0),
+    # 時長以「影片串流」為準;容器標頭有時和串流不一致(例如標頭寫 77 秒、影片實際 507 秒)
+    dur = float(v.get("duration") or j["format"].get("duration") or 0)
+    try:  # 檔頭時長有時是錯的:再用「畫面數 ÷ 平均幀率」估一次,取較長者
+        num, den = (v.get("avg_frame_rate") or "0/1").split("/")
+        fps = float(num) / float(den) if float(den) else 0
+        if fps > 0 and v.get("nb_frames"):
+            dur = max(dur, int(v["nb_frames"]) / fps)
+    except (ValueError, ZeroDivisionError):
+        pass
+    return {"codec": v["codec_name"], "w": w, "h": h, "dur": dur,
             "kbps": round(int(j["format"].get("bit_rate") or 0) / 1000), "ctime": ft.get("creation_time", ""),
             "apple": ft.get("com.apple.quicktime.creationdate", "")}
 
@@ -149,7 +158,7 @@ def one(path, a, token):
                     "內部時間判定": "合理" if ok_time else "空值或不合理(未編造,請使用者決定)"})
         if m0_["codec"] in ("hevc", "av1", "vp9"):
             row.update({"狀態": "略過", "備註": "原檔已是 " + m0_["codec"]}); return row
-        cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx265",
+        cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a?"] + (["-fps_mode", "passthrough"] if a.passthrough else []) + ["-c:v", "libx265",
                "-crf", str(a.crf), "-preset", a.preset, "-pix_fmt", "yuv420p", "-tag:v", "hvc1",
                "-x265-params", f"log-level=error:pools={a.threads}:frame-threads={min(a.threads, 2)}",
                "-c:a", "aac", "-b:a", "128k", "-map_metadata", "0", "-movflags", "+faststart+use_metadata_tags", str(out)]
@@ -193,7 +202,7 @@ def main():
     ap.add_argument("csv"); ap.add_argument("--workdir", required=True); ap.add_argument("--log", required=True)
     ap.add_argument("--apply", action="store_true"); ap.add_argument("--shard", default="0/1")
     ap.add_argument("--crf", type=int, default=28); ap.add_argument("--preset", default="medium")
-    ap.add_argument("--threads", type=int, default=2); ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--threads", type=int, default=2); ap.add_argument("--passthrough", action="store_true", help="保留原影片時間戳(用於時間戳不規則、被排成固定幀率後時長變長的影片)"); ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     k, n = map(int, a.shard.split("/"))
     rows = [r["路徑"] for r in csv.DictReader(open(a.csv, encoding="utf-8-sig"))]
