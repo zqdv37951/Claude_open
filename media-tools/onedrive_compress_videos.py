@@ -7,7 +7,7 @@ ffmpeg 壓成 libx265(預設 CRF 28、preset medium、yuv420p、hvc1、AAC)並�
 以新檔上傳到原檔旁(檔名:<原檔主檔名>_h265.mp4,建立/修改時間設成和原檔相同)→ 讀回核對 → 寫入對照表。
 
 原檔內部拍攝時間空、1904/1970 殘值、比現在晚、或落在搬移月份者,視為「不合理」:不編造,成品照原檔,並在對照表標明,讓使用者決定。
-預設只預覽;--apply 才會真的壓縮與上傳。可續跑(對照表裡已「完成」的會跳過)、可 --shard 平行。
+預設只預覽;--apply 才會真的壓縮與上傳。可續跑(對照表裡已「完成」「略過」「核對未過」的會跳過;核對未過者要人工看過再處理)、可 --shard 平行。
 
 清單 CSV 需要欄位「路徑」(OneDrive 根目錄起算)。登入同 onedrive_times.py(需要 Files.ReadWrite)。需要 ffmpeg(含 libx265)與 ffprobe。
 
@@ -200,7 +200,7 @@ def main():
     rows = [p for i, p in enumerate(rows) if i % n == k]
     done = set()
     if os.path.exists(a.log):
-        done = {r["原檔路徑"] for r in csv.DictReader(open(a.log, encoding="utf-8-sig")) if r["狀態"].startswith(("完成", "略過"))}
+        done = {r["原檔路徑"] for r in csv.DictReader(open(a.log, encoding="utf-8-sig")) if r["狀態"].startswith(("完成", "略過", "核對未過"))}
     todo = [p for p in rows if p not in done]
     if a.limit: todo = todo[:a.limit]
     print(f"清單 {len(rows)} 支,已完成/略過 {len(rows) - len(todo)},這次處理 {len(todo)};{'實際壓縮' if a.apply else '預覽'}", flush=True)
