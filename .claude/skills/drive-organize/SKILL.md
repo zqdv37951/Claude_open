@@ -7,7 +7,7 @@ description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程
 
 已實測的整理方法。工具都在 `media-tools/`(不要重寫):`onedrive_ledger.py`(總帳)、`onedrive_dup_report.py`(重複比較)、`onedrive_set_created.py`、`onedrive_fix_times.py`、`onedrive_write_exif.py`、`onedrive_scan_internal_times.py`、`onedrive_restore_container_time.py`、`onedrive_login.py`、`gdrive_scan.py`、`gdrive_move.py`、`gdrive_to_onedrive.py`、`sync_times.py`。
 
-使用者偏好、Google Drive 經驗、OneDrive 改時間經驗、長時間任務、壓縮命名、token 規則,以 **`CLAUDE.md` 為準**,這裡不重複,只指過去。
+使用者偏好(平行、拍攝時間、OneDrive/Google Drive 經驗、長時間任務、壓縮命名、token)已合併在 `references/user-preferences.md`;兩邊有出入時以 **`CLAUDE.md` 為準**。
 
 ## 開工前先問
 - 有哪些「受保護資料夾」(只能新增、不能刪)?哪些檔案使用者說「我自己來」?一律不碰。
@@ -58,5 +58,6 @@ description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程
 
 ## 參考
 - `references/onedrive-graph-recipes.md`:Graph API 端點、請求包裝、`python3 -I` 陷阱
+- `references/user-preferences.md`:CLAUDE.md 偏好的合併版(動手前先看)
 - `references/lessons-learned.md`:教訓清單
 - `assets/import-checklist.md`:新檔案匯入檢查清單
