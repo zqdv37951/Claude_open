@@ -7,7 +7,7 @@ description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程
 
 已實測的整理方法。工具都在 `media-tools/`(不要重寫):`onedrive_ledger.py`(總帳)、`onedrive_dup_report.py`(重複比較)、`onedrive_set_created.py`、`onedrive_fix_times.py`、`onedrive_write_exif.py`、`onedrive_scan_internal_times.py`、`onedrive_restore_container_time.py`、`onedrive_login.py`、`gdrive_scan.py`、`gdrive_move.py`、`gdrive_to_onedrive.py`、`sync_times.py`。
 
-使用者偏好(平行、拍攝時間、OneDrive/Google Drive 經驗、長時間任務、壓縮命名、token)已合併在 `references/user-preferences.md`;兩邊有出入時以 **`CLAUDE.md` 為準**。
+使用者偏好(平行、拍攝時間、OneDrive/Google Drive 經驗、長時間任務、壓縮命名、token)以 `references/user-preferences.md` 為唯一來源(`CLAUDE.md` 只留指標與 token 規則)。
 
 ## 開工前先問
 - 有哪些「受保護資料夾」(只能新增、不能刪)?哪些檔案使用者說「我自己來」?一律不碰。
@@ -18,8 +18,8 @@ description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程
 2. **逐筆套用**:即時查證(存在、名稱、大小仍符合)→ 執行 → 讀回核對;每筆結果即時寫入紀錄 CSV(含原父資料夾 id、原名稱、新位置),可還原、可續跑。
 3. **刪除只丟資源回收筒**(Graph `DELETE`);不永久刪除、不清空回收筒/垃圾桶,除非使用者主動要求。
 4. **受保護項目一律不碰**;文件與專案類(程式碼、文件、設定)即使內容相同也不自動刪。
-5. **平行優先**:獨立工作先平行(4 路起跳,遇 429/503 降),寫入同一目的地的序列化;遵守 `Retry-After`。長任務見 CLAUDE.md「長時間任務」。
-6. **token** 不印出、不進 repo、不上傳、權限 600、不主動刪(見 CLAUDE.md)。
+5. **平行優先**:獨立工作先平行(4 路起跳,遇 429/503 降),寫入同一目的地的序列化;遵守 `Retry-After`。長任務見 `user-preferences.md`「長時間任務」。
+6. **token** 不印出、不進 repo、不上傳、權限 600、不主動刪(見 `references/user-preferences.md`)。
 7. 預覽裡的「估計」要標依據與信心;不確定的列給使用者,不要硬放。
 
 ## 標準匯入/整理流程(10 步)
@@ -29,8 +29,8 @@ description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程
 3. **壞檔篩查**:0 byte、副檔名與實際格式不符(看檔頭位元組,不改檔名)、上傳中斷殘檔(大小不一致)。
 4. **內容驗證式分類**:看內容(縮圖/檔頭/EXIF/內文)而非資料夾名或副檔名;無法判斷列「待使用者決定」。
 5. **去重**:身分鍵 = (大小, sha1 或 quickXor),只刪完全相同內容。比資料夾是否重複用**逐檔雜湊**,不比總大小。保留優先序:路徑較「正式」的分類 > 檔名較有意義 > 時間較早。
-6. **照片/影片檔名重編**:以內部拍攝時間為準,合理性檢查見 CLAUDE.md「壓縮照片或影片時,保留原檔的時間」。
-7. **時間校正**:PATCH `fileSystemInfo` 必須同送 `createdDateTime` 與 `lastModifiedDateTime`;改名、搬移也送原值保留時間。`photo.takenDateTime` 的時區處理見 CLAUDE.md「OneDrive 批次改時間的經驗」。
+6. **照片/影片檔名重編**:以內部拍攝時間為準,合理性檢查見 `user-preferences.md`「照片、影片的時間」。
+7. **時間校正**:PATCH `fileSystemInfo` 必須同送 `createdDateTime` 與 `lastModifiedDateTime`;改名、搬移也送原值保留時間。`photo.takenDateTime` 的時區處理見 `user-preferences.md`「OneDrive 批次改時間」。
 8. **分類搬移**:搬前先查目的地同名;資料夾同名 → 遞迴合併。
 9. **帳號對照表更新**:哪些來源帳號已搬完、可保留或停用,由使用者決定。
 10. **紀錄**:預覽 CSV 與執行紀錄 CSV 都上傳到雲端的紀錄資料夾(檔名加日期後綴)。
@@ -51,13 +51,17 @@ description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程
 逐一對照既有分類樹,有明確對應就併,沒有就列清單給使用者;最後驗證殘留資料夾為空才刪。
 
 ## 限流與穩定
-429:4–6 路平行、每路約 6 執行緒(約每秒 25 筆);遵守 `Retry-After`,不把可能等很久的重試串在後面還有工作的流程;同時多個掃描會互相拖慢。Graph 是唯一準則,連接器上傳有 1 MB 限制,大檔走本機同步(見 CLAUDE.md)。
+429:4–6 路平行、每路約 6 執行緒(約每秒 25 筆);遵守 `Retry-After`,不把可能等很久的重試串在後面還有工作的流程;同時多個掃描會互相拖慢。Graph 是唯一準則,連接器上傳有 1 MB 限制,大檔走本機同步(見 `references/user-preferences.md`)。
 
 ## Google Drive
-見 CLAUDE.md「Google Drive 的經驗」與 `media-tools/gdrive_*.py`:先看 `ownedByMe`;搬前查同名;清垃圾桶是非同步、輪詢到 0 筆;刪來源前用 md5 或下載回來比對目的地副本。
+見 `user-preferences.md`「Google Drive」與 `media-tools/gdrive_*.py`:先看 `ownedByMe`;搬前查同名;清垃圾桶是非同步、輪詢到 0 筆;刪來源前用 md5 或下載回來比對目的地副本。
 
 ## 參考
 - `references/onedrive-graph-recipes.md`:Graph API 端點、請求包裝、`python3 -I` 陷阱
-- `references/user-preferences.md`:CLAUDE.md 偏好的合併版(動手前先看)
+- `references/user-preferences.md`:使用者偏好唯一來源(動手前先看)
 - `references/lessons-learned.md`:教訓清單
 - `assets/import-checklist.md`:新檔案匯入檢查清單
+
+## 維護(重要)
+- 本技能是使用者偏好的唯一來源;偏好變更改這裡,不改根目錄 `CLAUDE.md`。
+- **每次變更本技能後,回報時提醒使用者「需合併分支才會生效」**,並說明審查登記會變 STALE(不自行 `--mark`)。
