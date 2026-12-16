@@ -3,68 +3,6 @@
   "schema": 1,
   "items": [
     {
-      "id": "skill:cheap-flights",
-      "kind": "skill",
-      "path": ".claude/skills/cheap-flights",
-      "findings": [
-        "scripts/flight_deal_check.py 會對 Google Flights 發出一般瀏覽器風格的請求；直接查失敗時，若環境變數 BRIGHTDATA_API_KEY／BRIGHTDATA_SERP_ZONE 存在，改用 api.brightdata.com 當備援（金鑰以 Bearer 標頭送給該服務）。",
-        "SKILL.md 指示『先查 ~/.bash_profile 裡有沒有這兩個變數再問使用者』——讀取使用者的 shell 設定檔，有文件說明、目的相符，但屬於敏感存取。",
-        "可選擇把結果寫成 JSON 檔（--json-out）；HTML 控制台只用 localStorage 與 Google Fonts，沒有其他外連。",
-        "沒有混淆、沒有常駐、沒有把金鑰寫進程式或 repo。"
-      ],
-      "guardrails": [
-        "讀 ~/.bash_profile 之前先告知使用者，且只找那兩個變數名，不要讀出整份檔案。",
-        "不要把金鑰貼進頁面、Artifact 或 repo。",
-        "Bright Data 是第三方付費服務，只有使用者同意才啟用備援。"
-      ],
-      "digest": "8b0833d3f9085b558bc3bd0fc2baa6e6216366e20e6756441fed19b9e6f751d7",
-      "verdict": "CAUTION",
-      "mark": "caution",
-      "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
-      "reviewedAt": "2026-11-23",
-      "reviewer": "Claude（人工原始碼審查）",
-      "summary": "對 Google Flights 發請求，可選用 Bright Data（金鑰來自環境變數），SKILL.md 指示去讀 ~/.bash_profile 找金鑰——有文件說明、目的相符，但屬敏感存取"
-    },
-    {
-      "id": "skill:skill-inspector",
-      "kind": "skill",
-      "path": ".claude/skills/skill-inspector",
-      "findings": [
-        "純指示（SKILL.md＋README＋Apache-2.0 授權），沒有腳本。",
-        "內建規則偏保守：把目標當不可信輸入、不執行目標腳本、不默默安裝工具、只用唯讀指令。"
-      ],
-      "guardrails": [
-        "它指示呼叫的外部 CLI（skillspector）不在本 repo；安裝前需另行確認。"
-      ],
-      "digest": "0b142b94ad083e8c1cf7b8008b55e898ee6863630cd68889f096eae19f8ba92e",
-      "verdict": "APPROVE",
-      "mark": "ok",
-      "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
-      "reviewedAt": "2026-11-23",
-      "reviewer": "Claude（人工原始碼審查）",
-      "summary": "純指示（無腳本），規則保守：不執行目標腳本、不默默安裝工具"
-    },
-    {
-      "id": "skill:travel-plan-aston",
-      "kind": "skill",
-      "path": ".claude/skills/travel-plan-aston",
-      "findings": [
-        "本機工具：三個前端引擎（地圖、提醒、卡片）、validate／check-refs／probe 與測試。",
-        "check-links.js 用 curl 對頁面裡出現的外部連結發出唯讀請求；probe.js 只在系統暫存資料夾複製並破壞母本來驗證檢查器。",
-        "沒有讀取環境變數、憑證或家目錄；沒有混淆、沒有常駐、沒有寫到專案外的位置。"
-      ],
-      "guardrails": [
-        "check-links 會連到頁面上的任何網址；只對自己產生的頁面使用。"
-      ],
-      "digest": "6b916db448feeb54f9fde3d61f3d38c30b12998b16b954f98ca12b5d81bd0aec",
-      "verdict": "APPROVE",
-      "mark": "ok",
-      "method": "人工原始碼審查（skill-inspector 的備案流程）：SkillSpector 命令列工具未安裝，所以沒有靜態掃描這一條線；信心較低",
-      "reviewedAt": "2026-12-02",
-      "reviewer": "Claude（人工原始碼審查）",
-      "summary": "新增 conditional-features.md#events（同期活動慶典 trip.events 與 eventRef 行程連結）、validate.js 的 eventRef 完整性與渲染檢查、probe.js 7 條合成陽性；只有字串與正規表示式判斷，無網路、子程序、環境變數、eval 或寫檔；check-refs 十一項通過、引擎單元測試 17／24／16 全過、probe 對 Calgary 母本 104/104 會叫。"
-    },
-    {
       "id": "file:.claude/settings.json",
       "kind": "config",
       "path": ".claude/settings.json",
