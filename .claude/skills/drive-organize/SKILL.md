@@ -1,6 +1,6 @@
 ---
 name: drive-organize
-description: 大規模整理各式雲端硬碟的標準流程:預覽→同意→套用、去重、合併資料夾、新檔案匯入、批次改名、批次移動、時間校正、人物資料夾跨庫合併、殘留資料夾併入分類,含 Graph API 做法與限流處理。Use when organizing cloud storage at scale — dedupe, merge folders, import new files, bulk rename, bulk move, Microsoft Graph API, delta snapshot. 觸發詞:整理雲端、去重、合併資料夾、新檔案匯入、批次改名、批次移動、重複檔案、整理照片庫。
+description: 大規模整理各式雲端硬碟的標準流程:預覽→同意→套用、去重、合併資料夾、新檔案匯入、批次改名、批次移動、時間校正、人物資料夾跨庫合併、殘留資料夾併入分類,含 Graph API 做法與限流處理。Use when organizing cloud storage at scale — dedupe, merge folders, import new files, bulk rename, bulk move, OneDrive, Google Drive, Microsoft Graph API, delta snapshot. 觸發詞:整理雲端、整理 OneDrive、整理 Google Drive、去重、合併資料夾、新檔案匯入、批次改名、批次移動、重複檔案、整理照片庫。
 ---
 
 # 雲端硬碟大規模整理
