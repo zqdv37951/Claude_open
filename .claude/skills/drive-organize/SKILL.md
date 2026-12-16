@@ -1,13 +1,13 @@
 ---
 name: drive-organize
-description: 大規模整理雲端硬碟(OneDrive / Google Drive)的標準流程:預覽→同意→套用、去重、合併資料夾、新檔案匯入、批次改名、批次移動、時間校正、人物資料夾跨庫合併、殘留資料夾併入分類,含 Graph API 做法與限流處理。Use when organizing cloud storage at scale — dedupe, merge folders, import new files, bulk rename, bulk move, OneDrive, Google Drive, Microsoft Graph API, delta snapshot. 觸發詞:整理雲端、去重、合併資料夾、新檔案匯入、批次改名、批次移動、重複檔案、整理照片庫。
+description: 大規模整理各式雲端硬碟的標準流程:預覽→同意→套用、去重、合併資料夾、新檔案匯入、批次改名、批次移動、時間校正、人物資料夾跨庫合併、殘留資料夾併入分類,含 Graph API 做法與限流處理。Use when organizing cloud storage at scale — dedupe, merge folders, import new files, bulk rename, bulk move, Microsoft Graph API, delta snapshot. 觸發詞:整理雲端、去重、合併資料夾、新檔案匯入、批次改名、批次移動、重複檔案、整理照片庫。
 ---
 
-# 雲端硬碟大規模整理(OneDrive / Google Drive)
+# 雲端硬碟大規模整理
 
 已實測的整理方法。工具都在 `media-tools/`(不要重寫):`onedrive_ledger.py`(總帳)、`onedrive_dup_report.py`(重複比較)、`onedrive_set_created.py`、`onedrive_fix_times.py`、`onedrive_write_exif.py`、`onedrive_scan_internal_times.py`、`onedrive_restore_container_time.py`、`onedrive_login.py`、`gdrive_scan.py`、`gdrive_move.py`、`gdrive_to_onedrive.py`、`sync_times.py`。
 
-使用者偏好(平行、拍攝時間、OneDrive/Google Drive 經驗、長時間任務、壓縮命名、token)以 `references/user-preferences.md` 為唯一來源(`CLAUDE.md` 只留指標與 token 規則)。
+使用者偏好(平行、拍攝時間、長時間任務、壓縮命名、token)以 `references/user-preferences.md` 為唯一來源(`CLAUDE.md` 只留指標與 token 規則)。
 
 ## 開工前先問
 - 有哪些「受保護資料夾」(只能新增、不能刪)?哪些檔案使用者說「我自己來」?一律不碰。
