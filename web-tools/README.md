@@ -10,7 +10,7 @@
 | [`dragon-english-anki.html`](dragon-english-anki.html) | 「ドラゴン・イングリッシュ基本英文100」的 Anki 式間隔複習卡片：100 句中／日／英對照，可選正面語言、Again／Hard／Good／Easy 評分與下次複習間隔預覽、每日新卡上限、復原、日文／英文朗讀音檔（見下方說明；中文沒有）、日文與英文句子下方預設收合的「文法・單字」說明（英文或日文與原書不同時，會列出原書寫法對照），另有「全部詞條」頁籤可搜尋、依狀態篩選、模糊遮蓋任一語言自我測驗。另有「測驗」頁籤：可選範圍（全部／學習中・複習中／最近答錯／編號區間）與題數，題型有選擇題（中⇄英）、填空、拼寫、排序；測驗不會改動學習進度，結束後可選擇把答錯的卡加入學習，答錯統計可在「全部詞條」用「測驗答錯過」篩選。進度存在瀏覽器 localStorage。 |
 | [`dragon-english-data.json`](dragon-english-data.json) | 「基本英文100」的句子資料（100 句的中／日／英、英文與日文的文法說明與單字），由 `dragon-english-anki.html` 內的卡片資料抽出。給油猴閱讀器「章節之間的英文卡片」用（`GM_xmlhttpRequest` 抓取後快取）；改了 Anki 頁的卡片內容時要同步更新這個檔。 |
 | [`manga-library.html`](manga-library.html) | 漫畫圖書館：唯讀的封面牆網頁，讀你自己的 Google 試算表（閱讀紀錄）與 Drive（封面）。第一次打開填入自己的 Apps Script 網址與密鑰（只存在該瀏覽器的 localStorage，頁面本身不含任何資料或密鑰）。封面牆／清單、「接著看」、搜尋語法（`tag:` `site:` `author:` `note:`）、狀態與網站篩選、各網站進度與一鍵繼續閱讀、深色／淺色、手機版面、離線快取。已加 `noindex`。由 `Claude_private` 裡的 `tampermonkey-scripts/library/` 產生。 |
-| [`iptv-player.html`](iptv-player.html) | IPTV 播放器。預設讀 [iptv-org/iptv](https://github.com/iptv-org/iptv) 的公開清單（可換「依語言分組」、貼別的 m3u 網址或開本機檔），可搜尋、依國家／分類篩選、收藏，直接在網頁播放 HLS 與 DASH（需要時才從 jsDelivr 載入固定版本並驗雜湊的 `hls.js`／`dash.js`）。瀏覽器播不了的台（要指定 User-Agent／Referer、RTMP、https 頁面上的 http 串流）會標出來，可複製網址或下載單台 `.m3u` 給 VLC。要播 http 串流，把檔案存到電腦直接開。收藏與篩選存在瀏覽器 localStorage。 |
+| [`iptv-player.html`](iptv-player.html) | IPTV 播放器框架，**不內建任何頻道清單**：自己貼 m3u 網址（只記在該瀏覽器）或開本機檔。可搜尋、依國家／分類篩選、收藏，直接在網頁播放 HLS 與 DASH（需要時才從 jsDelivr 載入固定版本並驗雜湊的 `hls.js`／`dash.js`）。瀏覽器播不了的台（要指定 User-Agent／Referer、RTMP、https 頁面上的 http 串流）會標出來，可複製網址或下載單台 `.m3u` 給 VLC。要播 http 串流，把檔案存到電腦直接開。收藏與篩選存在瀏覽器 localStorage。 |
 
 ### `dragon-english-anki-audio/`
 
